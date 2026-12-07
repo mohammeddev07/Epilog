@@ -4,6 +4,8 @@ import { Dexie, liveQuery } from 'dexie'
 import type { Table } from 'dexie'
 import { buildBackup, planRestore } from '../domain/backup'
 import type { Backup, BackupEntry, EpisodeActivity, OwnedMedia, RestorePreview } from '../domain/backup'
+import { planImport } from '../domain/import'
+import type { ImportPreview, ImportSummary, ParsedImport } from '../domain/import'
 import type { CatalogPayload, Provider } from '../domain/catalog'
 import { catalogCacheAge, catalogKey, parseCatalogKey } from '../domain/identity'
 import { episodeKey, isEmptyEntry, localDate, manualEpisode, removeCompletion, updateEntry, updateEpisode, updatePreference } from '../domain/media'
@@ -420,6 +422,87 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
     })
   }
 
+  async function readExistingTitles(current: BackupEntry[]): Promise<Map<string, string>> {
+    const titles = new Map<string, string>()
+    const catalogRows = await db.catalog.toArray()
+    const byMedia = new Map(catalogRows.map(({ mediaId, media }) => [mediaId, media.title]))
+    for (const entry of current) {
+      const title = byMedia.get(entry.media.id) ?? demoById.get(entry.media.id)?.title ?? entry.media.label
+      if (title) titles.set(entry.media.id, title)
+    }
+    return titles
+  }
+
+  async function previewImport(parsed: ParsedImport): Promise<ImportPreview> {
+    return db.transaction('r', [...records, db.catalog], async () => {
+      const current = await readEntries()
+      const titles = await readExistingTitles(current)
+      const plan = planImport(parsed, current, false, titles)
+      return {
+        parsed,
+        revision: JSON.stringify(current),
+        newCount: plan.newCount,
+        updatedCount: plan.updatedCount,
+        unchangedCount: plan.unchangedCount,
+        skippedCount: parsed.skipped.length,
+        conflicts: plan.conflicts,
+      }
+    })
+  }
+
+  async function applyImport(preview: ImportPreview, preferIncoming: boolean): Promise<ImportSummary> {
+    return db.transaction('rw', tables, async () => {
+      const current = await readEntries()
+      if (JSON.stringify(current) !== preview.revision) {
+        throw new Error('Your library changed after the preview. Review the import file again before importing.')
+      }
+      const titles = await readExistingTitles(current)
+      const plan = planImport(preview.parsed, current, preferIncoming, titles)
+      const now = clock()
+      for (const item of plan.writes) {
+        const mediaId = item.media.id
+        const at = Math.min(item.updatedAt, now)
+        const [beforeMedia, before] = await Promise.all([db.media.get(mediaId), db.entries.get(mediaId)])
+        await db.media.put({
+          ...item.media,
+          catalogRef: item.media.catalogRef ?? (parseCatalogKey(mediaId) ? mediaId : undefined),
+        })
+        const row = {
+          mediaId,
+          status: item.status,
+          createdAt: item.createdAt,
+          updatedAt: item.updatedAt,
+          reading: item.reading,
+          playtimeMinutes: item.playtimeMinutes,
+          liked: item.liked,
+          rating: item.rating,
+          watchlisted: item.watchlisted,
+        }
+        await db.entries.put({ ...row, groupsAt: stampGroups(before, beforeMedia?.label, row, item.media.label, at) })
+        if (item.completions.length) {
+          await db.completions.bulkPut(item.completions.map((completion) => ({ ...completion, mediaId })))
+        }
+        if (item.episodes.length) {
+          await db.episodes.bulkPut(item.episodes.map((episode) => ({ ...episode, mediaId })))
+        }
+        await enqueue([
+          { kind: 'entry', id: mediaId },
+          ...item.completions.map(({ id }) => ({ kind: 'completion' as const, id })),
+          ...item.episodes.map((episode) => ({ kind: 'episode' as const, id: episodeId(mediaId, episode) })),
+        ], at)
+      }
+      const malformed = preview.parsed.skipped.length
+      return {
+        source: preview.parsed.source,
+        imported: plan.newCount,
+        updated: plan.updatedCount,
+        unchanged: plan.unchangedCount,
+        malformed,
+        skipped: plan.unchangedCount + malformed,
+      }
+    })
+  }
+
   async function refreshSnapshot(media: Media) {
     if (!media.identity || !media.catalogedAt) return
     const key = catalogKey(media.identity)
@@ -752,7 +835,7 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
   }
 
   return {
-    read, watch, save, completeToday, uncomplete, savePreference, setEpisode, remove, exportBackup, previewRestore, applyRestore,
+    read, watch, save, completeToday, uncomplete, savePreference, setEpisode, remove, exportBackup, previewRestore, applyRestore, previewImport, applyImport,
     purgeExpired, refreshSnapshot, readResponse, cacheResponse,
     account, setAccount, lastSub, setCursor, pendingChanges, parkChanges, parkedChanges, hasUnsyncedChanges, acknowledge, applyRemote, resetRemote, commitSync, enqueueAll,
     saveMergeSnapshot, mergeSnapshot, clearAll, storeSnapshot, missingSnapshots,

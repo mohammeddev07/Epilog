@@ -410,6 +410,16 @@ svg { flex: none; }
 .privacy ul { display: grid; gap: var(--space-2); padding-inline-start: var(--space-5); }
 .privacy p, .privacy li { color: var(--muted); }
 .backup-panel { gap: var(--space-2); }
+.import-panel { gap: var(--space-3); }
+.import-sources { display: grid; gap: var(--space-4); margin-top: var(--space-2); }
+.import-source { display: grid; gap: var(--space-2); padding-top: var(--space-4); border-top: var(--border-width) solid var(--line); }
+.import-source:first-child { padding-top: 0; border-top: 0; }
+.import-source-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.import-source-header h3 { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.import-format-badge { display: inline-flex; align-items: center; padding: 0.125rem var(--space-2); border: var(--border-width) solid var(--edge); border-radius: var(--radius-full); background: var(--hover); color: var(--text); font-size: var(--text-xs); font-weight: var(--weight-medium); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.import-hint { color: var(--muted); font-size: var(--text-xs); }
+.import-summary { padding: var(--space-3); border: var(--border-width) solid var(--edge); border-radius: var(--radius-md); background: var(--hover); font-size: var(--text-sm); }
+.import-skipped summary { cursor: pointer; font-size: var(--text-sm); font-weight: var(--weight-medium); }
 /* Segmented control over native radios: one track, the checked option gets a raised surface. */
 .segmented { display: flex; gap: var(--space-1); margin: 0; padding: var(--space-1); border: 0; border-radius: var(--radius-full); background: var(--hover); }
 .segmented label { position: relative; display: grid; place-items: center; min-height: calc(var(--size-control) - var(--space-2)); padding-inline: var(--space-4); border-radius: var(--radius-full); color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-medium); text-transform: capitalize; cursor: pointer; transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease); }

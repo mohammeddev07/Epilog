@@ -331,7 +331,13 @@ function Application() {
                   : path === '/search' ? <Search entries={entries} onComplete={quickComplete} onLog={(media, trigger, status) => openLog(media, trigger, status ?? (browseParams.get('action') === 'watch' ? 'Completed' : undefined))} />
                   : path === '/compare' ? <Compare hash={hash} entries={entries} onLog={openLog} onComplete={quickComplete} />
                   : path === '/privacy' ? <Privacy />
-                  : path === '/settings' ? <Settings theme={theme} onTheme={changeTheme} storageError={storageError} onRestore={(count) => announce(count ? 'Backup restored.' : 'Backup reviewed. Your library is already up to date.')} />
+                  : path === '/settings' ? <Settings theme={theme} onTheme={changeTheme} storageError={storageError} onRestore={(count) => announce(count ? 'Backup restored.' : 'Backup reviewed. Your library is already up to date.')} onImport={(summary) => {
+                      if (summary.imported > 0) keepLibrary()
+                      const label = summary.source === 'letterboxd' ? 'Letterboxd' : 'MyAnimeList'
+                      announce(summary.imported || summary.updated
+                        ? `${label} imported: ${summary.imported} added, ${summary.updated} updated, ${summary.skipped} skipped.`
+                        : `${label} reviewed. Your library is already up to date.`)
+                    }} />
                   : <MissingPage />}
               </div>
             ) : null}
