@@ -1,12 +1,21 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-
-const letterboxdFixture = 'docs/export/Letterbxd/letterboxd-inquisitivenerd-2026-12-07-14-55-utc.zip'
-const malFixture = 'docs/export/MyAnimeList/animelist_1796655770_-_7295521.xml.gz'
+import { sampleLetterboxdZip, sampleMyAnimeListGz } from '../support/import-fixtures'
 
 test.use({ reducedMotion: 'reduce' })
 
 test('imports Letterboxd .zip and MyAnimeList .xml.gz exports with format guidance, validation, and re-import deduplication', async ({ page }) => {
+  const lbPayload = {
+    name: 'letterboxd-sample-export.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(sampleLetterboxdZip()),
+  }
+  const malPayload = {
+    name: 'animelist_sample.xml.gz',
+    mimeType: 'application/gzip',
+    buffer: Buffer.from(sampleMyAnimeListGz()),
+  }
+
   await page.goto('/settings')
 
   // Format guidance is clearly communicated upfront for both platforms
@@ -24,8 +33,8 @@ test('imports Letterboxd .zip and MyAnimeList .xml.gz exports with format guidan
   await malInput.setInputFiles({ name: 'bad.xml', mimeType: 'application/xml', buffer: Buffer.from('not xml at all') })
   await expect(page.getByRole('alert')).toContainText('not a valid MyAnimeList')
 
-  // Import real Letterboxd .zip fixture
-  await lbInput.setInputFiles(letterboxdFixture)
+  // Import Letterboxd .zip fixture
+  await lbInput.setInputFiles(lbPayload)
   await expect(page.getByRole('heading', { name: 'Review Letterboxd import' })).toBeVisible()
   await expect(page.getByText(/Files read:.*watched\.csv/)).toBeVisible()
 
@@ -34,23 +43,23 @@ test('imports Letterboxd .zip and MyAnimeList .xml.gz exports with format guidan
   expect(violations.violations).toEqual([])
 
   await page.getByRole('button', { name: 'Confirm import' }).click()
-  await expect(page.getByText(/Letterboxd import complete: \d+ imported · 0 updated · 0 skipped/)).toBeVisible()
+  await expect(page.getByText(/Letterboxd import complete: 6 imported · 0 updated · 0 skipped/)).toBeVisible()
 
   // Re-importing the same Letterboxd .zip reports 0 new and skips unchanged entries
-  await lbInput.setInputFiles(letterboxdFixture)
-  await expect(page.getByText(/0 new · 0 to update · \d+ already up to date/)).toBeVisible()
+  await lbInput.setInputFiles(lbPayload)
+  await expect(page.getByText(/0 new · 0 to update · 6 already up to date/)).toBeVisible()
   await page.getByRole('button', { name: 'Confirm import' }).click()
-  await expect(page.getByText(/Letterboxd import complete: 0 imported · 0 updated · \d+ skipped/)).toBeVisible()
+  await expect(page.getByText(/Letterboxd import complete: 0 imported · 0 updated · 6 skipped/)).toBeVisible()
 
-  // Import real MyAnimeList .xml.gz fixture
-  await malInput.setInputFiles(malFixture)
+  // Import MyAnimeList .xml.gz fixture
+  await malInput.setInputFiles(malPayload)
   await expect(page.getByRole('heading', { name: 'Review MyAnimeList import' })).toBeVisible()
-  await expect(page.getByText(/315 new · 0 to update · 0 already up to date/)).toBeVisible()
+  await expect(page.getByText(/5 new · 0 to update · 0 already up to date/)).toBeVisible()
   await page.getByRole('button', { name: 'Confirm import' }).click()
-  await expect(page.getByText(/MyAnimeList import complete: 315 imported · 0 updated · 0 skipped/)).toBeVisible()
+  await expect(page.getByText(/MyAnimeList import complete: 5 imported · 0 updated · 0 skipped/)).toBeVisible()
 
-  // Verify imported items appear in Library sections
+  // Verify imported items appear in Library sections (6 Letterboxd movies + 1 MAL anime movie = 7 Movies; 5 MAL Anime)
   await page.getByRole('link', { name: 'Library', exact: true }).click()
-  await expect(page.getByRole('navigation', { name: 'Library sections' }).getByRole('link', { name: /^Movies/ })).toContainText(/\d+/)
-  await expect(page.getByRole('navigation', { name: 'Library sections' }).getByRole('link', { name: /^Anime/ })).toContainText('315')
+  await expect(page.getByRole('navigation', { name: 'Library sections' }).getByRole('link', { name: /^Movies/ })).toContainText('7')
+  await expect(page.getByRole('navigation', { name: 'Library sections' }).getByRole('link', { name: /^Anime/ })).toContainText('5')
 })

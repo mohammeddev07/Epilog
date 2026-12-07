@@ -1,86 +1,10 @@
-import { readFile } from 'node:fs/promises'
-import { deflateRawSync, gzipSync } from 'node:zlib'
+import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { backupFormat, backupVersion } from '../../src/domain/backup'
 import { parseBackup } from '../../src/domain/backup-file'
 import { parseCsv, parseLetterboxdZip } from '../../src/domain/import-letterboxd'
 import { parseMyAnimeListFile } from '../../src/domain/import-mal'
-
-function crc32(bytes: Uint8Array): number {
-  let crc = 0xffffffff
-  for (const byte of bytes) {
-    crc ^= byte
-    for (let i = 0; i < 8; i++) {
-      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0)
-    }
-  }
-  return (crc ^ 0xffffffff) >>> 0
-}
-
-/** Builds a minimal valid ZIP archive (STORE or DEFLATE) for test fixtures. */
-function buildZip(entries: Record<string, string>, compress = true): Uint8Array {
-  const encoder = new TextEncoder()
-  const localChunks: Uint8Array[] = []
-  const centralChunks: Uint8Array[] = []
-  let offset = 0
-
-  for (const [name, content] of Object.entries(entries)) {
-    const nameBytes = encoder.encode(name)
-    const raw = encoder.encode(content)
-    const method = compress ? 8 : 0
-    const body = compress ? new Uint8Array(deflateRawSync(raw)) : raw
-    const checksum = crc32(raw)
-
-    const local = new Uint8Array(30 + nameBytes.length + body.length)
-    const lv = new DataView(local.buffer)
-    lv.setUint32(0, 0x04034b50, true)
-    lv.setUint16(4, 20, true)
-    lv.setUint16(6, 0x0800, true)
-    lv.setUint16(8, method, true)
-    lv.setUint32(14, checksum, true)
-    lv.setUint32(18, body.length, true)
-    lv.setUint32(22, raw.length, true)
-    lv.setUint16(26, nameBytes.length, true)
-    local.set(nameBytes, 30)
-    local.set(body, 30 + nameBytes.length)
-    localChunks.push(local)
-
-    const central = new Uint8Array(46 + nameBytes.length)
-    const cv = new DataView(central.buffer)
-    cv.setUint32(0, 0x02014b50, true)
-    cv.setUint16(4, 20, true)
-    cv.setUint16(6, 20, true)
-    cv.setUint16(8, 0x0800, true)
-    cv.setUint16(10, method, true)
-    cv.setUint32(16, checksum, true)
-    cv.setUint32(20, body.length, true)
-    cv.setUint32(24, raw.length, true)
-    cv.setUint16(28, nameBytes.length, true)
-    cv.setUint32(42, offset, true)
-    central.set(nameBytes, 46)
-    centralChunks.push(central)
-
-    offset += local.length
-  }
-
-  const centralSize = centralChunks.reduce((sum, chunk) => sum + chunk.length, 0)
-  const eocd = new Uint8Array(22)
-  const ev = new DataView(eocd.buffer)
-  ev.setUint32(0, 0x06054b50, true)
-  ev.setUint16(8, centralChunks.length, true)
-  ev.setUint16(10, centralChunks.length, true)
-  ev.setUint32(12, centralSize, true)
-  ev.setUint32(16, offset, true)
-
-  const total = offset + centralSize + eocd.length
-  const out = new Uint8Array(total)
-  let pos = 0
-  for (const chunk of [...localChunks, ...centralChunks, eocd]) {
-    out.set(chunk, pos)
-    pos += chunk.length
-  }
-  return out
-}
+import { buildZip, sampleLetterboxdZip, sampleMyAnimeListGz, sampleMyAnimeListXml } from '../support/import-fixtures'
 
 describe('Letterboxd .zip parser', () => {
   it('parses RFC 4180 CSV with BOM, commas, quotes, and multiline fields', () => {
@@ -90,8 +14,8 @@ describe('Letterboxd .zip parser', () => {
     ])
   })
 
-  it('parses the repository Letterboxd .zip fixture into valid Epilog backup entries', async () => {
-    const zipBytes = await readFile('docs/export/Letterbxd/letterboxd-inquisitivenerd-2026-12-07-14-55-utc.zip')
+  it('parses a representative DEFLATE Letterboxd .zip export into valid Epilog backup entries', async () => {
+    const zipBytes = sampleLetterboxdZip()
     const parsed = await parseLetterboxdZip(zipBytes, Date.UTC(2026, 11, 7))
 
     expect(parsed.source).toBe('letterboxd')
@@ -99,16 +23,24 @@ describe('Letterboxd .zip parser', () => {
     expect(parsed.filesRead).toContain('watched.csv')
     expect(parsed.filesRead).toContain('watchlist.csv')
     expect(parsed.filesRead).toContain('likes/films.csv')
-    expect(parsed.entries.length).toBeGreaterThan(500)
+    expect(parsed.entries).toHaveLength(6)
 
     const interstellar = parsed.entries.find((e) => e.media.label === 'Interstellar')
-    expect(interstellar).toMatchObject({ status: 'Completed', media: { format: 'MOVIE', anime: false } })
+    expect(interstellar).toMatchObject({
+      status: 'Completed',
+      rating: 5,
+      media: { format: 'MOVIE', anime: false },
+      completions: [{ date: '2025-11-20' }],
+    })
 
     const greenMile = parsed.entries.find((e) => e.media.label === 'The Green Mile')
-    expect(greenMile).toMatchObject({ liked: true })
+    expect(greenMile).toMatchObject({ status: 'Completed', liked: true })
 
     const substance = parsed.entries.find((e) => e.media.label === 'The Substance')
     expect(substance).toMatchObject({ status: 'Planned', watchlisted: true })
+
+    // Deleted entries must never be imported
+    expect(parsed.entries.find((e) => e.media.label === 'Deleted Entry')).toBeUndefined()
 
     // Every normalized entry must pass Epilog's strict backup schema validation
     const validated = parseBackup(JSON.stringify({ format: backupFormat, version: backupVersion, entries: parsed.entries }))
@@ -158,18 +90,16 @@ describe('Letterboxd .zip parser', () => {
 })
 
 describe('MyAnimeList .xml.gz / .xml parser', () => {
-  it('parses both the repository .xml.gz and .xml fixtures identically into valid Epilog entries', async () => {
-    const [gzBytes, xmlBytes] = await Promise.all([
-      readFile('docs/export/MyAnimeList/animelist_1796655770_-_7295521.xml.gz'),
-      readFile('docs/export/MyAnimeList/animelist_1796655770_-_7295521.xml'),
-    ])
+  it('parses both .xml.gz and .xml fixtures identically into valid Epilog entries', async () => {
+    const gzBytes = sampleMyAnimeListGz()
+    const xmlBytes = new TextEncoder().encode(sampleMyAnimeListXml)
     const now = Date.UTC(2026, 11, 7)
     const fromGz = await parseMyAnimeListFile(gzBytes, now)
     const fromXml = await parseMyAnimeListFile(xmlBytes, now)
 
     expect(fromGz).toEqual(fromXml)
     expect(fromGz.source).toBe('mal')
-    expect(fromGz.entries).toHaveLength(315)
+    expect(fromGz.entries).toHaveLength(5)
     expect(fromGz.skipped).toEqual([])
 
     const eightySix = fromGz.entries.find((e) => e.media.id === 'mal-41457')
@@ -185,15 +115,23 @@ describe('MyAnimeList .xml.gz / .xml parser', () => {
       media: { id: 'mal-22199', format: 'SERIES', anime: true, label: 'Akame ga Kill!' },
       status: 'Completed',
       rating: 4, // MAL score 8 -> 4 stars
+      completions: [{ id: 'mal-22199-finish-2022-07-13', date: '2022-07-13' }],
     })
 
-    const movieEntries = fromGz.entries.filter((e) => e.media.format === 'MOVIE')
-    expect(movieEntries.length).toBeGreaterThan(0)
-    expect(movieEntries.every((e) => e.media.anime)).toBe(true)
+    const movieEntry = fromGz.entries.find((e) => e.media.id === 'mal-32281')
+    expect(movieEntry).toMatchObject({
+      media: { id: 'mal-32281', format: 'MOVIE', anime: true, label: 'Kimi no Na wa.' },
+      status: 'Completed',
+      rating: 5,
+    })
+
+    const frieren = fromGz.entries.find((e) => e.media.id === 'mal-52991')
+    expect(frieren?.status).toBe('In progress')
+    expect(frieren?.episodes).toHaveLength(12)
 
     // Every normalized entry must pass Epilog's strict backup schema validation
     const validated = parseBackup(JSON.stringify({ format: backupFormat, version: backupVersion, entries: fromGz.entries }))
-    expect(validated.entries).toHaveLength(315)
+    expect(validated.entries).toHaveLength(5)
   })
 
   it('maps statuses, 1-10 scores, episode progress, CDATA/entities, and skips malformed entries safely', async () => {

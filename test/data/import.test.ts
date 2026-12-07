@@ -1,5 +1,4 @@
 import 'fake-indexeddb/auto'
-import { readFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createLibrary } from '../../src/data/library'
 import type { LibraryStore } from '../../src/data/library'
@@ -7,6 +6,7 @@ import { parseBackup } from '../../src/domain/backup-file'
 import { parseLetterboxdZip } from '../../src/domain/import-letterboxd'
 import { parseMyAnimeListFile } from '../../src/domain/import-mal'
 import type { ParsedImport } from '../../src/domain/import'
+import { sampleLetterboxdZip, sampleMyAnimeListGz } from '../support/import-fixtures'
 
 const databases: LibraryStore[] = []
 
@@ -23,8 +23,8 @@ afterEach(async () => {
 describe('Library import integration', () => {
   it('imports Letterboxd .zip and MyAnimeList .xml.gz fixtures, deduplicates re-imports, and exports valid backups', async () => {
     const store = open(() => Date.UTC(2026, 11, 7))
-    const lbZip = await readFile('docs/export/Letterbxd/letterboxd-inquisitivenerd-2026-12-07-14-55-utc.zip')
-    const malGz = await readFile('docs/export/MyAnimeList/animelist_1796655770_-_7295521.xml.gz')
+    const lbZip = sampleLetterboxdZip()
+    const malGz = sampleMyAnimeListGz()
 
     const parsedLb = await parseLetterboxdZip(lbZip, Date.UTC(2026, 11, 7))
     const lbPreview = await store.previewImport(parsedLb)
@@ -46,14 +46,14 @@ describe('Library import integration', () => {
     // Import MyAnimeList .xml.gz into the same library
     const parsedMal = await parseMyAnimeListFile(malGz, Date.UTC(2026, 11, 7))
     const malPreview = await store.previewImport(parsedMal)
-    expect(malPreview.newCount).toBe(315)
+    expect(malPreview.newCount).toBe(5)
     const malSummary = await store.applyImport(malPreview, false)
-    expect(malSummary).toMatchObject({ source: 'mal', imported: 315, updated: 0, skipped: 0 })
+    expect(malSummary).toMatchObject({ source: 'mal', imported: 5, updated: 0, skipped: 0 })
 
     // Exported backup containing both imports must round-trip cleanly through parseBackup
     const backup = await store.exportBackup()
     const reparsed = parseBackup(JSON.stringify(backup))
-    expect(reparsed.entries).toHaveLength(parsedLb.entries.length + 315)
+    expect(reparsed.entries).toHaveLength(parsedLb.entries.length + 5)
   })
 
   it('fills empty fields additively, surfaces conflicts, respects preferIncoming, and queues sync outbox', async () => {
