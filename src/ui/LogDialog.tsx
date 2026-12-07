@@ -83,7 +83,8 @@ function LogForm({ media, initialStatus, entry, busy, setBusy, onClose, onSave }
   const needsDate = status === 'Completed' && (!previouslyCompleted || another)
   const [{ today, yesterday }] = useState(() => {
     const now = new Date()
-    return { today: localDate(now), yesterday: localDate(new Date(now.getTime() - 86_400_000)) }
+    const prev = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+    return { today: localDate(now), yesterday: localDate(prev) }
   })
 
   async function submit(event: FormEvent<HTMLFormElement>) {

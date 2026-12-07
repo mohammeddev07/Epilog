@@ -211,6 +211,7 @@ function Application() {
   }, [highlightId, announcement.id])
 
   function announce(message: string, undo?: () => void) {
+    setToastPaused(false)
     setAnnouncement((previous) => ({ message, id: previous.id + 1, undo }))
   }
 
