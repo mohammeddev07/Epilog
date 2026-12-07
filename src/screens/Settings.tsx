@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { readDefaultSort, sorts, sortPreferenceKey } from '../ui/library-preferences'
 import type { SortKey } from '../ui/library-preferences'
 import { BackupPanel } from '../ui/BackupPanel'
+import { ImportPanel } from '../ui/ImportPanel'
+import type { ImportSummary } from '../domain/import'
 import { Link } from 'react-router'
 import { useGoogleClientId } from '../data/account'
 import { AccountPanel } from '../ui/AccountPanel'
@@ -11,11 +13,12 @@ export const themes = ['system', 'light', 'dark'] as const
 export type Theme = (typeof themes)[number]
 export const appearanceKey = 'epilog:appearance:v1'
 
-export function Settings({ theme, onTheme, storageError, onRestore }: {
+export function Settings({ theme, onTheme, storageError, onRestore, onImport }: {
   theme: Theme
   onTheme: (theme: Theme) => void
   storageError: boolean
   onRestore: (count: number) => void
+  onImport: (summary: ImportSummary) => void
 }) {
   const [sort, setSort] = useState(readDefaultSort)
   const [sortError, setSortError] = useState(false)
@@ -57,6 +60,7 @@ export function Settings({ theme, onTheme, storageError, onRestore }: {
         </label>
         {sortError && <p role="alert" className="form-error">Couldn’t save your sorting preference in this browser.</p>}
       </section>
+      <ImportPanel onImport={onImport} />
       <BackupPanel onRestore={onRestore} />
       <section aria-labelledby="app-info" className="settings-group settings-credits">
         <h2 id="app-info">App Information</h2>

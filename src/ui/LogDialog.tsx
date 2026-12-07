@@ -81,6 +81,11 @@ function LogForm({ media, initialStatus, entry, busy, setBusy, onClose, onSave }
   const animate = useMotionEnabled()
   const previouslyCompleted = entry?.status === 'Completed'
   const needsDate = status === 'Completed' && (!previouslyCompleted || another)
+  const [{ today, yesterday }] = useState(() => {
+    const now = new Date()
+    const prev = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+    return { today: localDate(now), yesterday: localDate(prev) }
+  })
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -139,10 +144,24 @@ function LogForm({ media, initialStatus, entry, busy, setBusy, onClose, onSave }
         </label>
       ) : null}
       {needsDate ? (
-        <motion.label className="field" initial={animate ? 'hidden' : false} animate="visible" variants={rise}>
-          {media.format === 'MOVIE' ? 'Watch date' : 'Completion date'}
-          <input type="date" value={date} required onChange={(event) => setDate(event.target.value)} disabled={busy} aria-describedby={media.format === 'SERIES' ? 'series-completion-help' : undefined} />
-        </motion.label>
+        <motion.div className="date-field-group" initial={animate ? 'hidden' : false} animate="visible" variants={rise}>
+          <label className="field">
+            {media.format === 'MOVIE' ? 'Watch date' : 'Completion date'}
+            <input
+              type="date"
+              value={date}
+              required
+              onChange={(event) => setDate(event.target.value)}
+              disabled={busy}
+              aria-invalid={error && !isCalendarDate(date) ? true : undefined}
+              aria-describedby={[media.format === 'SERIES' ? 'series-completion-help' : '', error ? 'log-form-error' : ''].filter(Boolean).join(' ') || undefined}
+            />
+          </label>
+          <div className="date-presets" role="group" aria-label="Quick dates">
+            <button type="button" className="date-preset" aria-pressed={date === today} disabled={busy} onClick={() => setDate(today)}>Today</button>
+            <button type="button" className="date-preset" aria-pressed={date === yesterday} disabled={busy} onClick={() => setDate(yesterday)}>Yesterday</button>
+          </div>
+        </motion.div>
       ) : null}
       {needsDate && media.format === 'SERIES' ? (
         <motion.p id="series-completion-help" className="muted" initial={animate ? 'hidden' : false} animate="visible" variants={rise}>
@@ -152,7 +171,7 @@ function LogForm({ media, initialStatus, entry, busy, setBusy, onClose, onSave }
       {media.format === 'GAME' ? (
         <label className="field">
           Total hours <span className="muted">(optional)</span>
-          <input type="number" min="0" step="any" inputMode="decimal" placeholder="e.g. 12.5" value={hours} onChange={(event) => setHours(event.target.value)} disabled={busy} />
+          <input type="number" min="0" step="any" inputMode="decimal" placeholder="e.g. 12.5" value={hours} onChange={(event) => setHours(event.target.value)} disabled={busy} aria-invalid={error && hours !== '' ? true : undefined} aria-describedby={error ? 'log-form-error' : undefined} />
         </label>
       ) : null}
       {!book && (media.identity || entry?.label || media.title === 'Saved title') ? (
@@ -162,7 +181,7 @@ function LogForm({ media, initialStatus, entry, busy, setBusy, onClose, onSave }
         </label>
       ) : null}
       {error ? (
-        <p className="form-error" role="alert">{error}</p>
+        <p id="log-form-error" className="form-error" role="alert">{error}</p>
       ) : null}
       <div className="sheet-actions">
         <button type="button" className="button button-secondary" onClick={onClose} disabled={busy}>Cancel</button>

@@ -43,16 +43,16 @@ export function Dashboard({ entries, onLog, onComplete }: {
       ) : null}
       {planned.length ? (
         <section className="shelf progress-row" aria-labelledby="backlog-heading">
-          <div className="shelf-heading"><h2 id="backlog-heading">Up next</h2><Link to={'/library?' + new URLSearchParams({ status: 'Watchlist', category: primaryCategory(planned[0].media) })} className="text-action">View backlog <ArrowRightIcon size={iconSize.sm} /></Link></div>
+          <div className="shelf-heading"><h2 id="backlog-heading">Up next</h2><Link to={'/library?' + new URLSearchParams({ status: 'Watchlist', category: primaryCategory(planned[0].media) })} className="text-action">View backlog <ArrowRightIcon size={iconSize.sm} aria-hidden="true" /></Link></div>
           <ProgressList entries={planned} label="Backlog" />
         </section>
       ) : null}
 
       {!entries.size ? (
         <Link className="search-prompt" to="/search">
-          <MagnifyingGlassIcon size={iconSize.sm} />
+          <MagnifyingGlassIcon size={iconSize.sm} aria-hidden="true" />
           <span>Search movies, TV, anime, games, and books</span>
-          <ArrowRightIcon size={iconSize.md} />
+          <ArrowRightIcon size={iconSize.md} aria-hidden="true" />
         </Link>
       ) : null}
 
@@ -69,7 +69,7 @@ export function Dashboard({ entries, onLog, onComplete }: {
 
       {recent.length ? (
         <section className="shelf" aria-labelledby="recent-heading">
-          <div className="shelf-heading"><h2 id="recent-heading">Recently logged</h2><Link to="/library" className="text-action">View library <ArrowRightIcon size={iconSize.sm} /></Link></div>
+          <div className="shelf-heading"><h2 id="recent-heading">Recently logged</h2><Link to="/library" className="text-action">View library <ArrowRightIcon size={iconSize.sm} aria-hidden="true" /></Link></div>
           <ProgressList entries={recent.slice(0, 3)} label="Recently logged" />
         </section>
       ) : null}
