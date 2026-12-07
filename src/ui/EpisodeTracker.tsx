@@ -1,4 +1,4 @@
-import { CheckCircleIcon, ChecksIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, CheckIcon, ChecksIcon } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -84,7 +84,23 @@ export function EpisodeTracker({ entry, episodes = [], onEpisode }: {
   return (
     <section className="shelf detail-section" aria-labelledby="episodes-heading" aria-busy={busy}>
       <h2 id="episodes-heading">Episodes</h2>
-      {next ? <p className="muted">Next up · Season {next.season}, episode {next.number} · {next.title}</p> : null}
+      {next ? (
+        <div className="next-episode-card">
+          <div className="next-episode-copy">
+            <p className="next-episode-title">Next up · Season {next.season}, episode {next.number} · {next.title}</p>
+          </div>
+          <button
+            type="button"
+            className="button button-primary next-episode-action"
+            aria-label={`Mark S${next.season}E${next.number} watched, ${next.title}`}
+            aria-disabled={busy || undefined}
+            onClick={() => void save(next, true)}
+          >
+            <CheckIcon size={iconSize.sm} weight="bold" aria-hidden="true" />
+            {busy ? 'Saving…' : `Mark S${next.season}E${next.number} watched`}
+          </button>
+        </div>
+      ) : null}
       <CatalogFeedback key={catalog.key} ready={catalog.status === 'ready'} messages={feedback} retry={catalog.status === 'offline' ? undefined : () => setRetry((value) => value + 1)} loading={catalog.status === 'loading'} />
       {catalog.status === 'loading' && !catalog.episodes ? <CatalogSkeleton /> : null}
       {currentSeason !== undefined ? (

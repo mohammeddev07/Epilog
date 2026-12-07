@@ -147,7 +147,8 @@ test('prefetches more titles past 32 and retains the swiped poster across detail
   const carousel = page.getByRole('region', { name: 'Popular titles' })
   const stage = carousel.getByRole('group', { name: /Poster/ })
   await expect(carousel.getByRole('heading', { name: 'Weekly film 1', exact: true })).toBeVisible()
-  await expect(carousel.getByRole('button', { name: /Next|Previous/ })).toHaveCount(0)
+  await expect(carousel.getByRole('button', { name: 'Previous title' })).toBeDisabled()
+  await expect(carousel.getByRole('button', { name: 'Next title' })).toBeEnabled()
   await stage.focus()
   try {
     for (let index = 1; index < 17; index++) await page.keyboard.press('ArrowRight')

@@ -86,6 +86,7 @@ function Application() {
   const [logOpen, setLogOpen] = useState(false)
   const [announcement, setAnnouncement] = useState<{ message: string; id: number; undo?: () => void }>({ message: '', id: 0 })
   const [dismissedAnnouncement, setDismissedAnnouncement] = useState(0)
+  const [toastPaused, setToastPaused] = useState(false)
   const [highlightId, setHighlightId] = useState<string>()
   const location = useLocation()
   const navigate = useNavigate()
@@ -198,10 +199,10 @@ function Application() {
   }, [])
 
   useEffect(() => {
-    if (!announcement.id) return
+    if (!announcement.id || toastPaused) return
     const timer = window.setTimeout(() => setDismissedAnnouncement(announcement.id), announcement.undo ? 6000 : 4000)
     return () => window.clearTimeout(timer)
-  }, [announcement.id, announcement.undo])
+  }, [announcement.id, announcement.undo, toastPaused])
 
   useEffect(() => {
     if (!highlightId) return
@@ -210,6 +211,7 @@ function Application() {
   }, [highlightId, announcement.id])
 
   function announce(message: string, undo?: () => void) {
+    setToastPaused(false)
     setAnnouncement((previous) => ({ message, id: previous.id + 1, undo }))
   }
 
@@ -297,7 +299,7 @@ function Application() {
           <nav aria-label="Primary">
             {navigation.map(({ to, label, Icon }) => (
               <NavLink key={to} to={to} end className={linkProps}>
-                {({ isActive }) => <>{isActive && <SelectionIndicator id="sidebar-selection" />}<Icon size={iconSize.lg} /> {label}</>}
+                {({ isActive }) => <>{isActive && <SelectionIndicator id="sidebar-selection" />}<Icon size={iconSize.lg} aria-hidden="true" /> {label}</>}
               </NavLink>
             ))}
           </nav>
@@ -307,7 +309,7 @@ function Application() {
           <div>
             {navigation.filter(({ mobile }) => !mobile).map(({ to, label, Icon }) => (
               <NavLink key={to} to={to} className="icon-button header-link" aria-label={label}>
-                {({ isActive }) => <>{isActive && <SelectionIndicator id="header-selection" />}<Icon size={iconSize.sm} /></>}
+                {({ isActive }) => <>{isActive && <SelectionIndicator id="header-selection" />}<Icon size={iconSize.sm} aria-hidden="true" /></>}
               </NavLink>
             ))}
           </div>
@@ -330,7 +332,13 @@ function Application() {
                   : path === '/search' ? <Search entries={entries} onComplete={quickComplete} onLog={(media, trigger, status) => openLog(media, trigger, status ?? (browseParams.get('action') === 'watch' ? 'Completed' : undefined))} />
                   : path === '/compare' ? <Compare hash={hash} entries={entries} onLog={openLog} onComplete={quickComplete} />
                   : path === '/privacy' ? <Privacy />
-                  : path === '/settings' ? <Settings theme={theme} onTheme={changeTheme} storageError={storageError} onRestore={(count) => announce(count ? 'Backup restored.' : 'Backup reviewed. Your library is already up to date.')} />
+                  : path === '/settings' ? <Settings theme={theme} onTheme={changeTheme} storageError={storageError} onRestore={(count) => announce(count ? 'Backup restored.' : 'Backup reviewed. Your library is already up to date.')} onImport={(summary) => {
+                      if (summary.imported > 0) keepLibrary()
+                      const label = summary.source === 'letterboxd' ? 'Letterboxd' : 'MyAnimeList'
+                      announce(summary.imported || summary.updated
+                        ? `${label} imported: ${summary.imported} added, ${summary.updated} updated, ${summary.skipped} skipped.`
+                        : `${label} reviewed. Your library is already up to date.`)
+                    }} />
                   : <MissingPage />}
               </div>
             ) : null}
@@ -344,6 +352,7 @@ function Application() {
                     triggerId={origin?.posterId}
                     onLog={openLog}
                     onEpisode={setEpisode}
+                    onPreference={savePreference}
                     onRemove={remove}
                   />
                 ) : <MissingPage title={identity && remote.status !== 'missing' ? 'Title temporarily unavailable' : 'Title not found'} />}
@@ -356,7 +365,7 @@ function Application() {
         <nav className="mobile-nav" aria-label="Primary">
           {navigation.filter(({ mobile }) => mobile).map(({ to, label, Icon }) => (
             <NavLink key={to} to={to} end className={linkProps}>
-              {({ isActive }) => <>{isActive && <SelectionIndicator id="dock-selection" />}<Icon size={iconSize.lg} /> {label}</>}
+              {({ isActive }) => <>{isActive && <SelectionIndicator id="dock-selection" />}<Icon size={iconSize.lg} aria-hidden="true" /> {label}</>}
             </NavLink>
           ))}
         </nav>
@@ -374,7 +383,17 @@ function Application() {
         <div className="save-announcement">
           <AnimatePresence>
             {announcement.id > dismissedAnnouncement ? (
-              <motion.span key={announcement.id} variants={rise} initial={animate ? 'hidden' : false} animate="visible" exit={animate ? 'exit' : undefined}>
+              <motion.span
+                key={announcement.id}
+                variants={rise}
+                initial={animate ? 'hidden' : false}
+                animate="visible"
+                exit={animate ? 'exit' : undefined}
+                onPointerEnter={() => setToastPaused(true)}
+                onPointerLeave={() => setToastPaused(false)}
+                onFocus={() => setToastPaused(true)}
+                onBlur={() => setToastPaused(false)}
+              >
                 <span aria-hidden="true">{announcement.message}</span>
                 {announcement.undo ? <button type="button" className="toast-action" onClick={announcement.undo}>Undo</button> : null}
               </motion.span>

@@ -2,10 +2,11 @@ import { BookOpenIcon, BookmarkSimpleIcon, EyeIcon, GameControllerIcon, HeartIco
 import { AnimatePresence, motion } from 'motion/react'
 import { useId, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
-import { displayDate, isWatchlisted, latestCompletion, ratings, trackingAction } from '../domain/media'
+import { displayDate, isWatchlisted, latestCompletion, trackingAction } from '../domain/media'
 import type { LibraryEntry, Media, PreferenceChange } from '../domain/media'
 import type { OpenLog } from './MediaCards'
 import { crossfade, duration, easeOut, useMotionEnabled } from './motion'
+import { RatingSheet } from './RatingSheet'
 import { useModal } from './useModal'
 import { SheetHeader } from './Sheet'
 import { useHold } from './useHold'
@@ -32,7 +33,6 @@ export function PopularActions({ media, entry, onInteract, onLog, onComplete, on
   const pending = useRef(false)
   const rateButton = useRef<HTMLButtonElement>(null)
   const rating = entry?.rating
-  const dialog = useModal(ratingOpen, rateButton, '[data-rating-focus]')
   const watchButton = useRef<HTMLButtonElement>(null)
   const unwatchDialog = useModal(unwatchOpen, watchButton, '[data-unwatch-focus]')
   const done = trackingAction(media, entry).toLowerCase()
@@ -141,25 +141,16 @@ export function PopularActions({ media, entry, onInteract, onLog, onComplete, on
           {error && unwatchOpen ? <p className="form-error" role="alert">{error}</p> : null}
         </div>
       </dialog>
-      <dialog ref={dialog} className="sheet" aria-labelledby="rating-heading" onCancel={(event) => { event.preventDefault(); closeRating() }}>
-        <div className="sheet-body">
-          <SheetHeader id="rating-heading" title={`Rate ${media.title}`} closeLabel="Close rating" onClose={closeRating} disabled={busy} />
-          <div className="rating-options" role="group" aria-label="Stars">
-            {ratings.map((value) => (
-              <button
-                key={value} type="button" className="icon-button" disabled={busy}
-                aria-label={value === 1 ? '1 star' : value + ' stars'} aria-pressed={value === rating}
-                data-rating-focus={value === (rating ?? ratings[0]) || undefined}
-                onClick={() => void save({ kind: 'rating', value })}
-              >
-                <StarIcon size={iconSize.xl} weight={rating && value <= rating ? 'fill' : 'regular'} />
-              </button>
-            ))}
-          </div>
-          {rating ? <button type="button" className="text-action rating-clear" onClick={() => void save({ kind: 'rating', value: null })} disabled={busy}>Clear rating</button> : null}
-          {error && ratingOpen ? <p className="form-error" role="alert">{error}</p> : null}
-        </div>
-      </dialog>
+      <RatingSheet
+        title={media.title}
+        rating={rating}
+        open={ratingOpen}
+        busy={busy}
+        error={error}
+        trigger={rateButton}
+        onClose={closeRating}
+        onRate={(value) => void save({ kind: 'rating', value })}
+      />
     </div>
   )
 }
