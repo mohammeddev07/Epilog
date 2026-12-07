@@ -1,8 +1,9 @@
 import { readDefaultSort, sorts } from '../ui/library-preferences'
 import type { SortKey } from '../ui/library-preferences'
 import { BookTypeFilter } from '../ui/BookTypeFilter'
+import { bookTypeLabels } from '../domain/books'
 import type { BookType } from '../domain/books'
-import { ArrowLeftIcon, BooksIcon, CaretRightIcon, ChartBarHorizontalIcon, FilmSlateIcon, FunnelSimpleIcon, GameControllerIcon, ShareNetworkIcon, ShootingStarIcon, TelevisionIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, BooksIcon, CaretRightIcon, ChartBarHorizontalIcon, FilmSlateIcon, FunnelSimpleIcon, GameControllerIcon, ShareNetworkIcon, ShootingStarIcon, TelevisionIcon, XIcon } from '@phosphor-icons/react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -117,7 +118,14 @@ function LibraryTitles({ entries, category, defaultStatus, highlightId }: Omit<P
   const filterDialog = useModal(filtering, filterButton, 'select')
   const animate = useMotionEnabled()
   // Defaults (all statuses, genres and years; recent activity) count as no filter.
-  const active = [status, genre, year, bookType].filter(Boolean).length + (sort === defaultSort ? 0 : 1)
+  const activeFilters = [
+    bookType ? { id: 'bookType', label: bookTypeLabels[bookType], clear: () => setBookType(undefined) } : null,
+    status ? { id: 'status', label: status, clear: () => setStatus('') } : null,
+    genre ? { id: 'genre', label: genre, clear: () => setGenre('') } : null,
+    year ? { id: 'year', label: year, clear: () => setYear('') } : null,
+    sort !== defaultSort ? { id: 'sort', label: `Sort: ${sorts[sort].label}`, clear: () => setSort(defaultSort) } : null,
+  ].filter((item) => item !== null)
+  const active = activeFilters.length
   const label = rows.find(({ section }) => section === category)?.label ?? category
   const categoryEntries = [...entries.values()].filter(({ media }) => inCategory(media, category))
   const genres = [...new Set(categoryEntries.flatMap(({ media }) => media.genres))].sort()
@@ -206,6 +214,23 @@ function LibraryTitles({ entries, category, defaultStatus, highlightId }: Omit<P
       <section aria-label="Saved titles">
         <div className="library-tools">
           <SearchField label="Search library" placeholder={`Search ${label.toLowerCase()}`} value={query} onChange={setQuery} />
+          {activeFilters.length ? (
+            <ul className="active-filters" aria-label="Active filters">
+              {activeFilters.map((filter) => (
+                <li key={filter.id}>
+                  <button type="button" className="filter-chip" aria-label={`Remove ${filter.label} filter`} onClick={filter.clear}>
+                    <span>{filter.label}</span>
+                    <XIcon size={iconSize.compact} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+              {activeFilters.length > 1 ? (
+                <li>
+                  <button type="button" className="text-action filter-clear-all" onClick={resetFilters}>Clear all</button>
+                </li>
+              ) : null}
+            </ul>
+          ) : null}
         </div>
         <PosterGrid items={visible.map(({ media }) => media)} entries={entries} shelf="Library titles" highlightId={highlightId} />
         {!visible.length ? (

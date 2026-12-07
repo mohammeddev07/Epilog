@@ -81,7 +81,7 @@ export function BackupPanel({ onRestore }: { onRestore: (count: number) => void 
       <p className="muted">Move your reading progress, history, likes, ratings, and watchlist to another browser. Catalog art isn’t included.</p>
       <div className="action-row">
         <button type="button" className="button button-secondary" disabled={busy} onClick={() => download(library.exportBackup)}>
-          <DownloadSimpleIcon size={iconSize.md} /> Export backup
+          <DownloadSimpleIcon size={iconSize.md} aria-hidden="true" /> Export backup
         </button>
         <input
           className="sr-only"
@@ -96,7 +96,7 @@ export function BackupPanel({ onRestore }: { onRestore: (count: number) => void 
           }}
         />
         <button type="button" className="button button-secondary" disabled={busy} ref={chooseFile} onClick={() => filePicker.current?.click()}>
-          <UploadSimpleIcon size={iconSize.md} /> Choose backup file
+          <UploadSimpleIcon size={iconSize.md} aria-hidden="true" /> Choose backup file
         </button>
       </div>
       {snapshot ? (

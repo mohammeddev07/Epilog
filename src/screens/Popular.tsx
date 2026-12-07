@@ -1,4 +1,4 @@
-import { ArrowLeftIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -35,7 +35,7 @@ export function Popular({ query, ...actions }: Props) {
   return (
     <div className="popular-page">
       <header className="popular-header">
-        <Link className="text-action" to="/" aria-label="Back to Dashboard"><ArrowLeftIcon size={iconSize.sm} /> Dashboard</Link>
+        <Link className="text-action" to="/" aria-label="Back to Dashboard"><ArrowLeftIcon size={iconSize.sm} aria-hidden="true" /> Dashboard</Link>
         <h1 className="sr-only" tabIndex={-1}>{heading}</h1>
       </header>
       <PopularCarousel key={browseCatalogPath(view.category, view.browse, 1)} {...view} {...actions} />
@@ -94,8 +94,29 @@ function PopularCarousel({ browse, category, title, entries, onLog, onComplete, 
             <h2><DetailLink id={popularPosterId(media)} media={entry?.media ?? media}>{media.title}</DetailLink></h2>
             <p>{[media.year, formatLabel(media)].filter(Boolean).join(' · ')}</p>
           </motion.div>
-          <span className="sr-only" aria-live="polite" aria-atomic="true">{media.title}, title {index + 1}</span>
-          <SwipePosters detailId={entry?.media.id ?? media.id} items={items} index={index} onStep={step} />
+          <span className="sr-only" aria-live="polite" aria-atomic="true">{media.title}, title {index + 1} of {items.length}{canLoadMore ? ' or more' : ''}</span>
+          <div className="popular-stage-row">
+            <button
+              type="button"
+              className="icon-button popular-step"
+              aria-label="Previous title"
+              disabled={index === 0}
+              onClick={() => step(-1)}
+            >
+              <CaretLeftIcon size={iconSize.lg} aria-hidden="true" />
+            </button>
+            <SwipePosters detailId={entry?.media.id ?? media.id} items={items} index={index} onStep={step} />
+            <button
+              type="button"
+              className="icon-button popular-step"
+              aria-label="Next title"
+              disabled={!next && !canLoadMore && !loading}
+              onClick={() => step(1)}
+            >
+              <CaretRightIcon size={iconSize.lg} aria-hidden="true" />
+            </button>
+          </div>
+          <p className="popular-counter" aria-hidden="true">{index + 1} / {items.length}{canLoadMore ? '+' : ''}</p>
           <PopularActions
             key={key} media={media} entry={entry} onLog={onLog} onComplete={onComplete} onUncomplete={onUncomplete} onPreference={onPreference}
             onInteract={() => setSelection({ key, waiting: false, direction: 0 })}
@@ -105,7 +126,19 @@ function PopularCarousel({ browse, category, title, entries, onLog, onComplete, 
             ? <p className="popular-feed-status">You’ve reached the end.</p> : null}
         </section>
       ) : loading || canLoadMore ? (
-        <div className="popular-skeleton" aria-hidden="true"><div className="poster-art" data-loading /></div>
+        <div className="popular-skeleton" aria-hidden="true">
+          <div className="popular-skeleton-heading">
+            <span className="skeleton-line skeleton-title" />
+            <span className="skeleton-line skeleton-meta" />
+          </div>
+          <div className="poster-art" data-loading />
+          <div className="popular-skeleton-actions">
+            <span className="skeleton-pill" />
+            <span className="skeleton-pill" />
+            <span className="skeleton-pill" />
+            <span className="skeleton-pill" />
+          </div>
+        </div>
       ) : (
         <motion.div className="empty-state" variants={rise} initial={animate ? 'hidden' : false} animate="visible">
           <h2>{browse.mode === 'release' ? 'No titles found for this period' : 'No titles available'}</h2>
