@@ -1,4 +1,3 @@
-// Tests only: a locally generated Google signing key and signed ID tokens, so the Worker's real verification runs.
 export const clientId = 'fixture-client.apps.googleusercontent.com'
 export const start = 1_800_000_000_000
 const algorithm = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }

@@ -1,5 +1,3 @@
-// The real client sign-in and sync code against the real Worker and a node:sqlite D1, with a cookie jar standing in for
-// the browser. Only Google is faked: its keys are a locally generated pair, so the Worker's verification really runs.
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAccountRoutes } from '../../worker/auth'
@@ -28,7 +26,6 @@ type Page = typeof import('../../src/data/account') & {
 }
 let page: Page | undefined
 
-/** What `fetch` does in a browser on this origin: sends the jar's cookies and `Origin`, and keeps or drops Set-Cookie. */
 async function browserFetch(input: string | URL | Request, init: RequestInit = {}) {
   const worker = createCatalogWorker(fetch, createAccountRoutes({ keys: async () => jwks, now: () => start }))
   const headers = new Headers(init.headers)
@@ -44,7 +41,6 @@ async function browserFetch(input: string | URL | Request, init: RequestInit = {
   return response
 }
 
-/** A page load: fresh module instances (as after a reload) over the same IndexedDB, closing the previous page's connection first. */
 async function load(): Promise<Page> {
   page?.library.close()
   vi.resetModules()
@@ -54,13 +50,11 @@ async function load(): Promise<Page> {
   return (page = { ...account, library, sync })
 }
 
-/** The server's rows for one Google account, as parsed JSON. */
 function serverRecords(sub: string) {
   const user = db.dump('users').find((row) => row.google_sub === sub)
   return db.dump('records').filter((row) => user && row.user_id === user.id)
     .map((row) => ({ kind: String(row.kind), id: String(row.record_id), deleted: Boolean(row.deleted), data: row.data ? JSON.parse(String(row.data)) : null }))
 }
-// Local IDs are random per device and become the record IDs on the server, so they tell whose title is whose.
 const liveEntries = (sub: string) => serverRecords(sub).filter((row) => row.kind === 'entry' && !row.deleted).map((row) => row.id).sort()
 const localEntries = async () => [...(await page!.library.read()).keys()].sort()
 async function log(media: Media) {
@@ -97,7 +91,6 @@ describe('optional Google sign-in through the real Worker', () => {
     expect(await app.library.account()).toMatchObject(ada)
     expect(liveEntries('sub-ada')).toEqual([moonId])
 
-    // Reload: the account is still remembered, and the cookie alone authenticates the next sync.
     app = await load()
     expect(await app.library.account()).toMatchObject(ada)
     await app.library.savePreference(moon, { kind: 'like', value: true })
@@ -105,7 +98,6 @@ describe('optional Google sign-in through the real Worker', () => {
     expect(app.sync.state()).toMatchObject({ status: 'idle' })
     expect(serverRecords('sub-ada').find((row) => row.kind === 'entry')?.data.groups.liked.value).toBe(true)
 
-    // Without the cookie the device is told to sign in again, and still keeps its library.
     cookies.clear()
     await app.library.savePreference(moon, { kind: 'rating', value: 4 })
     await app.sync.syncNow()
@@ -141,9 +133,8 @@ describe('optional Google sign-in through the real Worker', () => {
     await app.signIn(await token(ada), neverAsked)
     await app.signOut(true)
     expect(cookies.size).toBe(0)
-    expect(await localEntries()).toEqual([moonId]) // kept as a guest's
+    expect(await localEntries()).toEqual([moonId])
 
-    // Grace logs her own title on this device (the question is asked here too), then removes the device's copy.
     await app.signIn(await token(grace), async () => 'replace')
     const sunId = await log(sun)
     await app.sync.syncNow()
@@ -151,7 +142,6 @@ describe('optional Google sign-in through the real Worker', () => {
     await app.signOut(false)
     expect(await localEntries()).toEqual([])
 
-    // Ada's kept copy meets Grace: the question is asked and her choice is honoured.
     await app.signIn(await token(ada), neverAsked)
     expect(await localEntries()).toEqual([moonId])
     await app.signOut(true)
@@ -161,7 +151,7 @@ describe('optional Google sign-in through the real Worker', () => {
     const expected = choice === 'replace' ? [sunId] : [moonId, sunId].sort()
     expect(await localEntries()).toEqual(expected)
     expect(liveEntries('sub-grace')).toEqual(expected)
-    expect(liveEntries('sub-ada')).toEqual([moonId]) // never touched by Grace's sign-in
+    expect(liveEntries('sub-ada')).toEqual([moonId])
   })
 
   it('never sends one account’s queued changes to the next account that signs in', async () => {
@@ -170,12 +160,10 @@ describe('optional Google sign-in through the real Worker', () => {
     await app.signIn(await token(ada), neverAsked)
     expect(liveEntries('sub-ada')).toEqual([moonId])
 
-    // Ada's session ends. She removes her only title offline, so the removal is still queued and the library is empty.
     cookies.clear()
     await app.library.remove(moonId)
     expect(await app.library.hasUnsyncedChanges()).toBe(true)
 
-    // Grace signs in on this device. Nothing is left to merge, so she is never asked, and Ada's queue is not hers.
     await app.signIn(await token(grace), neverAsked)
     expect(serverRecords('sub-grace')).toEqual([])
     expect(liveEntries('sub-ada')).toEqual([moonId])
