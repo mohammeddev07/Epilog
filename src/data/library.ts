@@ -554,6 +554,8 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
     await db.transaction('rw', db.meta, db.outbox, async () => {
       const current = await getMeta('account')
       if (value) {
+        // Another account's queued changes are not this one's: the library is merged in afresh by `enqueueAll`.
+        if (current && current.sub !== value.sub) await db.outbox.clear()
         await db.meta.put({ key: 'account', value: { ...(current?.sub === value.sub ? current : {}), ...value, cursor: 0 } })
         return
       }
