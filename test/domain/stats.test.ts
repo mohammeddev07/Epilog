@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Episode, LibraryEntry, Media } from '../../src/domain/media'
-import { libraryStats } from '../../src/domain/stats'
+import { libraryStats, monthlyCompletions, statusCounts } from '../../src/domain/stats'
 
 const media = (fields: Partial<Media> & Pick<Media, 'format'>) => ({ id: fields.title ?? 'x', title: 'x', genres: [], description: '', anime: false, ...fields }) as Media
 const entry = (m: Media, extra: Partial<LibraryEntry> = {}): LibraryEntry => ({ media: m, status: 'Completed', completions: [], watched: [], unwatched: [], updatedAt: 1, ...extra })
@@ -37,5 +37,21 @@ describe('libraryStats', () => {
 
   it('is empty for an empty library', () => {
     expect(libraryStats([])).toMatchObject({ finished: 0, watchMinutes: 0, genres: [], longestStreakWeeks: 0, averageRating: undefined, busiestMonth: undefined })
+  })
+})
+
+describe('section counts', () => {
+  it('counts each list, and a finished title kept on the Watchlist in both', () => {
+    const film = media({ format: 'MOVIE' })
+    expect(statusCounts([
+      entry(film), entry(film, { watchlisted: true }), entry(film, { status: 'Planned' }), entry(film, { status: 'In progress' }), entry(film, { status: 'Dropped' }),
+      entry(film, { status: undefined, liked: true }),
+    ])).toEqual({ 'In progress': 1, Watchlist: 2, Completed: 2, Dropped: 1 })
+  })
+
+  it('covers exactly the last twelve months, across a year end', () => {
+    const months = monthlyCompletions([entry(media({ format: 'MOVIE' }), { completions: [done('2025-02-28'), done('2025-03-01'), done('2026-02-01'), done('2026-02-02')] })], '2026-02-15')
+    expect(months).toHaveLength(12)
+    expect([months[0], months[11]]).toEqual([['2025-03', 1], ['2026-02', 2]])
   })
 })

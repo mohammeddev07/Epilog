@@ -96,7 +96,7 @@ test('tracks both series formats and keeps one anime film entry across library f
   await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
   await page.getByRole('list', { name: 'Popular This Week' }).getByRole('button', { name: 'Mark Paper Moons watched' }).press('Shift+Enter')
   await page.getByRole('button', { name: 'Save to library' }).click()
-  const grid = page.getByRole('list', { name: 'Library titles' })
+  const grid = page.getByRole('region', { name: 'Saved titles' })
   for (const section of [/^Movies/, /^Anime/]) { // an anime film appears once in each
     await page.getByRole('link', { name: 'Library', exact: true }).first().click()
     await page.getByRole('navigation', { name: 'Library sections' }).getByRole('link', { name: section }).click()

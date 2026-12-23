@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { browseModes, defaultPopularCategory, defaultReleasePeriod, discoverSections, popularTitle } from '../domain/catalog'
 import type { BrowseQuery, DiscoverSection } from '../domain/catalog'
+import { inOrder, readWatchlistOrder } from '../data/watchlist-order'
 import { isWatchlisted, primaryCategory } from '../domain/media'
 import type { LibraryEntry } from '../domain/media'
 import { BrowseShelf } from '../ui/BrowseShelf'
@@ -24,7 +25,10 @@ export function Dashboard({ entries, onLog, onComplete }: {
   const [period, setPeriod] = useState(defaultReleasePeriod)
   const recent = [...entries.values()].sort((a, b) => b.updatedAt - a.updatedAt)
   const inProgress = recent.filter((entry) => entry.status === 'In progress').slice(0, 3)
-  const planned = recent.filter(isWatchlisted).slice(0, 3)
+  // Whatever you dragged to the top of a Watchlist comes first here too.
+  const queues = Object.values(readWatchlistOrder())
+  const tops = Array.from({ length: 3 }, (_, index) => queues.flatMap((ids) => ids[index] ?? [])).flat()
+  const planned = inOrder(recent.filter((entry) => isWatchlisted(entry) && entry.status !== 'In progress' && entry.status !== 'Completed'), tops, ({ media }) => media.id).slice(0, 3)
 
   return (
     <>
