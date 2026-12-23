@@ -25,6 +25,15 @@ async function openMovies(page: Page, entries: unknown[] = films) {
 const tile = (page: Page, name: RegExp) => page.getByRole('group', { name: 'Show by status' }).getByRole('button', { name })
 const titles = (page: Page) => page.getByRole('list', { name: 'Library titles' }).getByRole('link')
 
+/** Rows slide into place after a change; a position read before they stop is already wrong by the time the mouse gets there. */
+async function rowsSettled(page: Page) {
+  await expect.poll(() => page.locator('.title-row').evaluateAll((rows) => rows.every((row) => {
+    const [first, item] = [rows[0], row] as HTMLElement[]
+    const drawn = item.getBoundingClientRect().top - first.getBoundingClientRect().top
+    return Math.abs(drawn - (item.offsetTop - first.offsetTop)) < 1
+  }))).toBe(true)
+}
+
 async function expectAccessible(page: Page) {
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations).toEqual([])
 }
@@ -91,6 +100,7 @@ test('swiping a row finishes or removes it, and a short swipe springs back witho
   await openMovies(page)
   await tile(page, /Watchlist/).click()
   async function swipe(name: string, distance: number) {
+    await rowsSettled(page)
     const box = (await page.getByRole('list', { name: 'Library titles' }).getByRole('link', { name }).boundingBox())!
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
@@ -121,6 +131,7 @@ test('Watchlist order is set by handle or arrow keys and survives a reload', asy
   await expect(titles(page)).toHaveText([/Alien/, /Contact/, /Brazil/])
   await expect(page.getByRole('button', { name: /^Move Contact, 2 of 3/ })).toBeFocused()
 
+  await rowsSettled(page)
   const handle = (await page.getByRole('button', { name: /^Move Brazil/ }).boundingBox())!
   const first = (await page.getByRole('button', { name: /^Move Alien/ }).boundingBox())!
   const x = handle.x + handle.width / 2
