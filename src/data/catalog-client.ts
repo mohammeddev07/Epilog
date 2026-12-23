@@ -2,6 +2,7 @@ import { bookTypes } from '../domain/books'
 import { queryLimit } from '../domain/catalog'
 import type { CatalogPayload, Provider } from '../domain/catalog'
 import { catalogCacheAge, parseCatalogKey } from '../domain/identity'
+import type { MatchRequest } from '../domain/match'
 import { isCalendarDate, isEpisodePosition } from '../domain/media'
 import type { Episode, Media } from '../domain/media'
 
@@ -73,6 +74,24 @@ export function peekPreview(id: string | undefined) {
   if (!id) return
   const media = previews.get(id)
   if (media?.identity && media.catalogedAt && media.catalogedAt + catalogCacheAge(media.identity.provider) > Date.now()) return media
+}
+
+export interface TitleMatch { id: string; media: Media | null }
+
+/** Looks up artwork for imported titles. Titles the Worker couldn't check are missing from the answer. */
+export async function fetchMatches(titles: readonly MatchRequest[], signal: AbortSignal): Promise<TitleMatch[]> {
+  const response = await fetch('/api/catalog/match', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ titles }),
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(40_000)]),
+  })
+  if (!response.ok) throw new CatalogResponseError(response.status)
+  const body: unknown = await response.json()
+  if (!isObject(body) || !Array.isArray(body.matches)) throw new CatalogResponseError(502)
+  return body.matches.flatMap((item: unknown) => isObject(item) && typeof item.id === 'string' && (item.media === null || isMedia(item.media))
+    ? [{ id: item.id, media: item.media }] : [])
 }
 
 const inflight = new Map<string, Promise<CatalogPayload>>()

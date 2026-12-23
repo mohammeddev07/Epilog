@@ -125,7 +125,7 @@ async function signInFromSettings(page: Page) {
 
 async function movieTitles(page: Page) {
   await page.goto('/library?category=Movies')
-  return page.getByRole('list', { name: 'Library titles' })
+  return page.getByRole('region', { name: 'Saved titles' })
 }
 
 test('first visit offers Google or guest; guest goes straight to the Dashboard and is not asked again', async ({ browser, page }) => {

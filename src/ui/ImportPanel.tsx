@@ -4,7 +4,8 @@ import { useRef, useState } from 'react'
 import { library } from '../data/library'
 import { importArchiveSizeLimit, importExpandedSizeLimit } from '../domain/archive'
 import type { ImportPreview, ImportSource, ImportSummary } from '../domain/import'
-import { rise, useMotionEnabled } from './motion'
+import { duration, rise, useMotionEnabled } from './motion'
+import { ProgressButton } from './ProgressButton'
 import { iconSize } from './tokens'
 
 const sourceMeta: Record<ImportSource, {
@@ -50,6 +51,7 @@ export function ImportPanel({ onImport }: { onImport: (summary: ImportSummary) =
   const [summary, setSummary] = useState<ImportSummary>()
   const [preferIncoming, setPreferIncoming] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [share, setShare] = useState<number>()
   const [error, setError] = useState('')
   const letterboxdPicker = useRef<HTMLInputElement>(null)
   const malPicker = useRef<HTMLInputElement>(null)
@@ -101,7 +103,21 @@ export function ImportPanel({ onImport }: { onImport: (summary: ImportSummary) =
     if (!preview) return
     const source = preview.data.parsed.source
     void run(async () => {
-      const result = await library.applyImport(preview.data, preferIncoming)
+      let result: ImportSummary
+      try {
+        setShare(0)
+        let painted = 0
+        result = await library.applyImport(preview.data, preferIncoming, (value) => {
+          // A render per title would slow a long import down.
+          if (value - painted >= 0.02) { painted = value; setShare(value) }
+        })
+        if (animate) {
+          setShare(1)
+          await new Promise((resolve) => window.setTimeout(resolve, duration.slow * 2500)) // long enough to see the check drawn
+        }
+      } finally {
+        setShare(undefined)
+      }
       setPreview(undefined)
       setSummary(result)
       onImport(result)
@@ -221,9 +237,7 @@ export function ImportPanel({ onImport }: { onImport: (summary: ImportSummary) =
             </>
           ) : null}
           <div className="action-row">
-            <button type="button" className="button button-primary" disabled={busy} onClick={confirmImport}>
-              {busy ? 'Importing…' : 'Confirm import'}
-            </button>
+            <ProgressButton share={share} disabled={busy} label="Importing titles" doneLabel="Imported" onClick={confirmImport}>Confirm import</ProgressButton>
             <button type="button" className="button button-secondary" disabled={busy} onClick={cancelReview}>Cancel review</button>
           </div>
         </motion.div>

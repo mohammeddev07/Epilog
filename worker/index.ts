@@ -4,6 +4,8 @@ import { bookTypes } from '../src/domain/books'
 import { browseCatalogPath, cleanQuery, discoverSections, maxCatalogPage, parseReleasePeriod, queryLimit, sectionPaths } from '../src/domain/catalog'
 import type { BrowseQuery, CatalogItems } from '../src/domain/catalog'
 import { parseCatalogKey } from '../src/domain/identity'
+import { matchBatchLimit } from '../src/domain/match'
+import { titleLengthLimit } from '../src/domain/media'
 import { createAccountRoutes } from './auth'
 import type { D1Database } from './d1'
 import { deploymentConfig } from './deployment-config'
@@ -28,6 +30,13 @@ export interface RateLimiter {
 }
 
 const privacyEmail = z.email().max(254)
+const matchBody = z.strictObject({ titles: z.array(z.strictObject({
+  id: z.string().min(1).max(256),
+  title: z.string().trim().min(1).max(titleLengthLimit),
+  format: z.enum(['MOVIE', 'SERIES']),
+  anime: z.boolean(),
+  year: z.int().min(1800).max(2200).optional(),
+})).min(1).max(matchBatchLimit) })
 const routePrefix = '/api/catalog/'
 const cacheAge = 20 * 60_000
 const shelfCacheLimit = 64
@@ -77,7 +86,7 @@ export function createCatalogWorker(
         const path = url.pathname.slice(routePrefix.length).split('/')
         const [action, key, segment] = path
         if (path.length > 3) throw new CatalogFailure(404)
-        if (request.method !== (action === 'search' ? 'POST' : 'GET')) throw new CatalogFailure(405)
+        if (request.method !== (action === 'search' || action === 'match' ? 'POST' : 'GET')) throw new CatalogFailure(405)
         const credentials = { clientId: env.IGDB_CLIENT_ID, clientSecret: env.IGDB_CLIENT_SECRET }
 
         const rate = await env.CATALOG_RATE_LIMITER?.limit({
@@ -95,6 +104,19 @@ export function createCatalogWorker(
           if (!query || query.length > queryLimit) throw new CatalogFailure(400)
           const result = key === 'openlibrary' ? await books.list(query, 1, type) : key === 'tmdb' ? await tmdb.search(env.TMDB_READ_ACCESS_TOKEN, query) : await igdb.search(credentials, query)
           return Response.json(result, { headers: responseHeaders })
+        }
+
+        // Artwork for imported titles. A title whose lookup failed is left out, so the device asks again later.
+        if (action === 'match' && path.length === 1) {
+          if (!isJson(request) || url.search) throw new CatalogFailure(400)
+          const body = matchBody.safeParse(await readJson(request, 16_384, 400))
+          if (!body.success) throw new CatalogFailure(400)
+          const { titles } = body.data
+          const results = await Promise.allSettled(titles.map((title) => tmdb.match(env.TMDB_READ_ACCESS_TOKEN, title)))
+          const failure = results.find((result) => result.status === 'rejected')
+          if (failure && results.every((result) => result.status === 'rejected')) throw failure.reason
+          const matches = results.flatMap((result, index) => result.status === 'fulfilled' ? [{ id: titles[index].id, media: result.value ?? null }] : [])
+          return Response.json({ matches }, { headers: responseHeaders })
         }
 
         if ((action === 'popular' && path.length === 2) || (action === 'discover' && path.length === 3)) {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { library } from './library'
 import { sync } from './sync'
+import { clearWatchlistOrder } from './watchlist-order'
 import { demoMode } from './useCatalog'
 
 export const welcomeKey = 'epilog:welcome:v1'
@@ -98,7 +99,10 @@ export async function signIn(credential: string, choose: (question: 'merge-or-re
   }
   // Either way the library from before sign-in stays exportable from Backup & Restore for 30 days.
   if (kept) await library.saveMergeSnapshot()
-  if (replace) await library.clearAll(true)
+  if (replace) {
+    await library.clearAll(true)
+    clearWatchlistOrder()
+  }
   await library.setAccount(profile)
   await library.enqueueAll()
   await sync.syncNow()
@@ -138,7 +142,10 @@ export async function signOut(keep: boolean): Promise<boolean> {
   }
   const reached = await logout()
   if (keep) await library.setAccount(undefined)
-  else await library.clearAll()
+  else {
+    await library.clearAll()
+    clearWatchlistOrder()
+  }
   await sync.syncNow()
   return reached
 }

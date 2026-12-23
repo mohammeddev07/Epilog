@@ -1,18 +1,18 @@
 import { BooksIcon, HouseIcon, MagnifyingGlassIcon, GearSixIcon } from '@phosphor-icons/react'
-import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
+import { LayoutGroup, motion, MotionConfig } from 'motion/react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, matchPath, NavLink, useLocation, useNavigate } from 'react-router'
 import { demoById } from './data/demo'
 import { discoverSections, mediaKey, providerDisplayName } from './domain/catalog'
 import { parseCatalogKey } from './domain/identity'
 import { peekPreview } from './data/catalog-client'
-import { useCatalogDetail, useConnection, demoMode, useSnapshotHydration, warmCatalog } from './data/useCatalog'
-import { statuses } from './domain/media'
+import { useCatalogDetail, useConnection, demoMode, useArtworkLookup, useSnapshotHydration, warmCatalog } from './data/useCatalog'
+import { finishedVerb, statuses } from './domain/media'
 import { library } from './data/library'
 import { useLibrary } from './data/useLibrary'
 import { sync } from './data/sync'
 import { rememberWelcome, shouldWelcome, useSignInAvailable } from './data/account'
-import type { Episode, LibraryEntry, LogDraft, Media, PreferenceChange, Status } from './domain/media'
+import type { Episode, LibraryEntry, LogDraft, Media, PreferenceChange, Status, TrackingChange } from './domain/media'
 import { Compare } from './screens/Compare'
 import { Dashboard } from './screens/Dashboard'
 import { Details } from './screens/Details'
@@ -31,6 +31,11 @@ import type { LogSession } from './ui/LogDialog'
 import { crossfade, duration, rise, useMotionEnabled } from './ui/motion'
 import { PosterTransition } from './ui/PosterTransition'
 import { SelectionIndicator } from './ui/SelectionIndicator'
+import { spreadInk } from './ui/ink'
+import type { InkPoint } from './ui/ink'
+import { ThemeToggle } from './ui/ThemeToggle'
+import { ToastStack, toastLimit } from './ui/ToastStack'
+import type { Toast } from './ui/ToastStack'
 import { iconSize } from './ui/tokens'
 
 const InstallStatus = lazy(() => import('./ui/InstallStatus'))
@@ -80,13 +85,14 @@ function Application() {
   const state = useLibrary(refresh)
   const entries = state.status === 'ready' ? state.entries : noEntries
   useSnapshotHydration(entries)
+  const artwork = useArtworkLookup(entries)
   const [theme, setTheme] = useState<Theme>(readTheme)
   const [storageError, setStorageError] = useState(false)
   const [session, setSession] = useState<LogSession | null>(null)
   const [logOpen, setLogOpen] = useState(false)
-  const [announcement, setAnnouncement] = useState<{ message: string; id: number; undo?: () => void }>({ message: '', id: 0 })
-  const [dismissedAnnouncement, setDismissedAnnouncement] = useState(0)
-  const [toastPaused, setToastPaused] = useState(false)
+  const [announcement, setAnnouncement] = useState({ message: '', id: 0 })
+  const [toasts, setToasts] = useState<readonly Toast[]>([])
+  const toastId = useRef(0)
   const [highlightId, setHighlightId] = useState<string>()
   const location = useLocation()
   const navigate = useNavigate()
@@ -162,8 +168,8 @@ function Application() {
     focus?.focus({ preventScroll: true })
   }, [detailId, location.key, location.pathname, location.search, location.hash, origin, path, state.status, detailPending])
 
-  function changeTheme(value: Theme) {
-    setTheme(value)
+  function changeTheme(value: Theme, from?: InkPoint) {
+    spreadInk(from, () => setTheme(value))
     try {
       localStorage.setItem(appearanceKey, value)
       setStorageError(false)
@@ -199,20 +205,34 @@ function Application() {
   }, [])
 
   useEffect(() => {
-    if (!announcement.id || toastPaused) return
-    const timer = window.setTimeout(() => setDismissedAnnouncement(announcement.id), announcement.undo ? 6000 : 4000)
-    return () => window.clearTimeout(timer)
-  }, [announcement.id, announcement.undo, toastPaused])
-
-  useEffect(() => {
     if (!highlightId) return
     const timer = window.setTimeout(() => setHighlightId(undefined), duration.slow * 1000)
     return () => window.clearTimeout(timer)
   }, [highlightId, announcement.id])
 
-  function announce(message: string, undo?: () => void) {
-    setToastPaused(false)
-    setAnnouncement((previous) => ({ message, id: previous.id + 1, undo }))
+  function announce(message: string, { undo, done }: Pick<Toast, 'undo' | 'done'> = {}) {
+    const id = ++toastId.current
+    setAnnouncement({ message, id })
+    setToasts((current) => [...current, { id, message, undo, done }].slice(-toastLimit))
+  }
+
+  /** Status changes from a list: a swipe or a row's menu. Every one can be undone from its toast. */
+  async function track(entry: LibraryEntry, change: TrackingChange) {
+    const { media } = entry
+    try {
+      const { undo } = await library.track(media, change)
+      const outcome = change === 'Completed' ? `marked ${finishedVerb(media)}` : change === 'In progress' ? 'moved to In progress'
+        : change === 'Dropped' ? 'dropped' : change === 'Planned' ? 'added to Watchlist' : 'removed from Watchlist'
+      announce(`${media.title} ${outcome}.`, {
+        done: change === 'Completed',
+        undo: () => void undo().then(
+          () => announce(`${media.title} restored.`),
+          () => announce(`${media.title} has changed since, so it was left as it is.`),
+        ),
+      })
+    } catch {
+      announce(`Couldn’t save ${media.title}. Try again.`)
+    }
   }
 
   const editing = session ? entries.get(session.media.id) ?? [...entries.values()].find((entry) => mediaKey(entry.media) === mediaKey(session.media)) : undefined
@@ -233,7 +253,7 @@ function Application() {
     const { id, changed } = await library.completeToday(media)
     if (!changed) return
     setHighlightId(id)
-    announce(`${media.title} marked ${media.format === 'BOOK' ? 'read' : media.format === 'GAME' ? 'played' : 'watched'}.`)
+    announce(`${media.title} marked ${finishedVerb(media)}.`, { done: true })
   }
 
   /** One tap from a poster card: logs today, offers Undo, and reports failures in the toast. */
@@ -242,8 +262,7 @@ function Application() {
       const { id, changed } = await library.completeToday(media)
       if (!changed) return
       setHighlightId(id)
-      // Undo announces its own result, which replaces this toast.
-      announce(`${media.title} marked ${media.format === 'BOOK' ? 'read' : media.format === 'GAME' ? 'played' : 'watched'}.`, () => void uncomplete(media))
+      announce(`${media.title} marked ${finishedVerb(media)}.`, { done: true, undo: () => void uncomplete(media) })
     } catch {
       announce(`Couldn’t save ${media.title}. Try again.`)
     }
@@ -303,10 +322,12 @@ function Application() {
               </NavLink>
             ))}
           </nav>
+          <ThemeToggle theme={theme} onTheme={changeTheme} />
         </aside>
         <header className="mobile-header">
           <Link to="/" className="wordmark"><LogoMark size={iconSize.xl} /> Epilog</Link>
           <div>
+            <ThemeToggle theme={theme} onTheme={changeTheme} />
             {navigation.filter(({ mobile }) => !mobile).map(({ to, label, Icon }) => (
               <NavLink key={to} to={to} className="icon-button header-link" aria-label={label}>
                 {({ isActive }) => <>{isActive && <SelectionIndicator id="header-selection" />}<Icon size={iconSize.sm} aria-hidden="true" /></>}
@@ -327,7 +348,7 @@ function Application() {
             {path && state.status === 'ready' && !welcomePending ? (
               <div className="page" key={browse} hidden={Boolean(detailId)}>
                 {path === '/' ? <Dashboard entries={entries} onLog={openLog} onComplete={quickComplete} />
-                  : path === '/library' ? <Library entries={entries} view={browseParams.get('view')} defaultStatus={defaultStatus} defaultCategory={defaultCategory} highlightId={highlightId} />
+                  : path === '/library' ? <Library entries={entries} view={browseParams.get('view')} defaultStatus={defaultStatus} defaultCategory={defaultCategory} highlightId={highlightId} artwork={artwork} onTrack={track} />
                   : path === '/popular' ? <Popular entries={entries} query={query ?? ''} onLog={openLog} onComplete={completeToday} onUncomplete={uncomplete} onPreference={savePreference} />
                   : path === '/search' ? <Search entries={entries} onComplete={quickComplete} onLog={(media, trigger, status) => openLog(media, trigger, status ?? (browseParams.get('action') === 'watch' ? 'Completed' : undefined))} />
                   : path === '/compare' ? <Compare hash={hash} entries={entries} onLog={openLog} onComplete={quickComplete} />
@@ -380,26 +401,7 @@ function Application() {
         <div className="sr-only" role="status" aria-atomic="true">
           <span key={announcement.id}>{announcement.message}</span>
         </div>
-        <div className="save-announcement">
-          <AnimatePresence>
-            {announcement.id > dismissedAnnouncement ? (
-              <motion.span
-                key={announcement.id}
-                variants={rise}
-                initial={animate ? 'hidden' : false}
-                animate="visible"
-                exit={animate ? 'exit' : undefined}
-                onPointerEnter={() => setToastPaused(true)}
-                onPointerLeave={() => setToastPaused(false)}
-                onFocus={() => setToastPaused(true)}
-                onBlur={() => setToastPaused(false)}
-              >
-                <span aria-hidden="true">{announcement.message}</span>
-                {announcement.undo ? <button type="button" className="toast-action" onClick={announcement.undo}>Undo</button> : null}
-              </motion.span>
-            ) : null}
-          </AnimatePresence>
-        </div>
+        <ToastStack toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
       </div>
     </MotionConfig>
   )

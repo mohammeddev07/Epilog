@@ -293,3 +293,45 @@ describe('catalog browsing', () => {
     expect(queries[2]).toContain('offset 32;')
   })
 })
+
+describe('artwork matches for imported titles', () => {
+  const ask = (titles: unknown, init?: RequestInit) => new Request(`${origin}/api/catalog/match`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titles }), ...init,
+  })
+  const film = (id: number, title: string, date: string, extra = {}) => ({ id, title, release_date: date, genre_ids: [18], original_language: 'en', poster_path: `/p${id}.jpg`, ...extra })
+
+  it('uses the year to pick a film, the season to pick anime art, and reports a miss as null', async () => {
+    const worker = createCatalogWorker(vi.fn<typeof fetch>(async (input) => {
+      const { pathname, searchParams } = new URL(String(input))
+      const query = searchParams.get('query')
+      if (pathname === '/3/search/movie') return Response.json({ results: query === 'Suspiria' ? [film(1, 'Suspiria', '2018-01-01'), film(2, 'Suspiria', '1977-01-01')] : [] })
+      if (pathname === '/3/search/tv') return Response.json({ results: query === 'Boku no Hero Academia' ? [
+        { id: 3, name: 'Drama', first_air_date: '2016-01-01', genre_ids: [18], original_language: 'ja' },
+        { id: 4, name: 'My Hero Academia', first_air_date: '2016-01-01', genre_ids: [16], original_language: 'ja' },
+      ] : [] })
+      if (pathname === '/3/movie/2') return Response.json({ ...film(2, 'Suspiria', '1977-01-01'), runtime: 99 })
+      return Response.json({ id: 4, name: 'My Hero Academia', first_air_date: '2016-01-01', genres: [{ id: 16 }], original_language: 'ja', poster_path: '/show.jpg',
+        seasons: [{ season_number: 2, air_date: '2017-04-01', poster_path: '/season2.jpg' }] })
+    }))
+    const response = await worker.fetch(ask([
+      { id: 'lb-a', title: 'Suspiria', format: 'MOVIE', anime: false, year: 1977 },
+      { id: 'mal-1', title: 'Boku no Hero Academia 2nd Season', format: 'SERIES', anime: true },
+      { id: 'lb-b', title: 'Nothing Like It', format: 'MOVIE', anime: false, year: 2001 },
+    ]), env)
+    expect(await response.json()).toEqual({ matches: [
+      { id: 'lb-a', media: expect.objectContaining({ id: 'tmdb:movie:2', year: 1977, runtime: 99 }) },
+      { id: 'mal-1', media: expect.objectContaining({ id: 'tmdb:tv:4', year: 2017, poster: 'https://image.tmdb.org/t/p/w500/season2.jpg' }) },
+      { id: 'lb-b', media: null },
+    ] })
+  })
+
+  it('rejects malformed batches, and passes on a full outage instead of calling it a miss', async () => {
+    const worker = createCatalogWorker(vi.fn<typeof fetch>(async () => new Response('', { status: 500 })))
+    const title = { id: 'lb-a', title: 'Heat', format: 'MOVIE', anime: false }
+    for (const titles of [[], Array(13).fill(title), [{ ...title, format: 'GAME' }], [{ ...title, extra: 1 }]]) {
+      expect((await worker.fetch(ask(titles), env)).status).toBe(400)
+    }
+    expect((await worker.fetch(new Request(`${origin}/api/catalog/match`), env)).status).toBe(405)
+    expect((await worker.fetch(ask([title]), env)).status).toBe(502)
+  })
+})

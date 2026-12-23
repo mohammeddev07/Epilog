@@ -5,7 +5,8 @@ import type { BrowseQuery, CatalogPayload, DiscoverSection, Provider } from '../
 import { catalogKey, parseCatalogKey } from '../domain/identity'
 import type { CatalogIdentity } from '../domain/identity'
 import type { LibraryEntry } from '../domain/media'
-import { CatalogResponseError, fetchCatalog, isTransient, rememberPreview } from './catalog-client'
+import { matchBatchLimit } from '../domain/match'
+import { CatalogResponseError, fetchCatalog, fetchMatches, isTransient, rememberPreview } from './catalog-client'
 import { library } from './library'
 
 export const demoMode = import.meta.env.MODE === 'demo'
@@ -307,4 +308,40 @@ export function useSnapshotHydration(entries: ReadonlyMap<string, LibraryEntry>)
       }
     })()
   }, [connected, entries])
+}
+
+/**
+ * Titles imported from Letterboxd or MyAnimeList have a name but no catalog ID, so nothing else can find their poster.
+ * While online, look them up by name in batches, most recently updated first, and keep the answers on this device.
+ * A failed request stops it until the connection returns or the library's size changes. Skipped in the demo and with Data Saver.
+ */
+export function useArtworkLookup(entries: ReadonlyMap<string, LibraryEntry>) {
+  const connected = useConnection()
+  const latest = useRef(entries)
+  useEffect(() => { latest.current = entries })
+  const [progress, setProgress] = useState<{ done: number; total: number }>()
+  const size = entries.size
+
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    if (demoMode || !connected || !size || connection?.saveData) return
+    const controller = new AbortController()
+    const { signal } = controller
+    void (async () => {
+      const missing = (await library.missingArtwork())
+        .sort((a, b) => (latest.current.get(b.id)?.updatedAt ?? 0) - (latest.current.get(a.id)?.updatedAt ?? 0))
+      for (let done = 0; done < missing.length; done += matchBatchLimit) {
+        if (signal.aborted) return
+        setProgress({ done, total: missing.length })
+        while (hydrationSent.length && Date.now() - hydrationSent[0] >= minute) hydrationSent.shift()
+        if (hydrationSent.length >= hydrationPerMinute) await wait(hydrationSent[0] + minute - Date.now(), signal)
+        hydrationSent.push(Date.now())
+        await library.storeArtwork(await fetchMatches(missing.slice(done, done + matchBatchLimit), signal))
+      }
+    })().catch(() => { /* Offline, throttled or closed: the remaining titles are asked for next time. */ })
+      .finally(() => { if (!signal.aborted) setProgress(undefined) })
+    return () => controller.abort()
+  }, [connected, size])
+
+  return progress
 }

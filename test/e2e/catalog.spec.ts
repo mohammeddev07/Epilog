@@ -119,11 +119,10 @@ test('shows all Discover categories and preserves saved identities across them',
   await expect(page.getByRole('link', { name: 'Moon Lantern', exact: true })).toBeFocused()
   await page.getByRole('link', { name: 'Back to Dashboard' }).click()
   await expect(page.getByRole('button', { name: 'Open saved entry for Moon Lantern' })).toBeVisible()
-  const grid = page.getByRole('list', { name: 'Library titles' })
   for (const section of [/^Movies/, /^Anime/]) { // an anime film appears once in each
     await page.getByRole('link', { name: 'Library', exact: true }).first().click()
     await page.getByRole('navigation', { name: 'Library sections' }).getByRole('link', { name: section }).click()
-    await expect(grid.getByRole('link')).toHaveCount(1)
+    await expect(page.getByRole('region', { name: 'Saved titles' }).getByRole('list').getByRole('link')).toHaveCount(1)
   }
 })
 

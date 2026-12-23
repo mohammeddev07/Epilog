@@ -8,8 +8,10 @@ import { planImport } from '../domain/import'
 import type { ImportPreview, ImportSummary, ParsedImport } from '../domain/import'
 import type { CatalogPayload, Provider } from '../domain/catalog'
 import { catalogCacheAge, catalogKey, parseCatalogKey } from '../domain/identity'
-import { episodeKey, isEmptyEntry, localDate, manualEpisode, removeCompletion, updateEntry, updateEpisode, updatePreference } from '../domain/media'
-import type { Completion, Episode, EpisodePosition, LibraryEntry, LogDraft, Media, PreferenceChange, Rating, TitlePreferences } from '../domain/media'
+import { importedYear, isImportedId } from '../domain/match'
+import type { MatchRequest } from '../domain/match'
+import { changeTracking, episodeKey, isEmptyEntry, localDate, manualEpisode, removeCompletion, updateEntry, updateEpisode, updatePreference } from '../domain/media'
+import type { Completion, Episode, EpisodePosition, LibraryEntry, LogDraft, Media, PreferenceChange, Rating, TitlePreferences, TrackingChange } from '../domain/media'
 import { groupNames, mergeChange } from '../domain/sync'
 import type { EntryData, GroupName, SyncChange } from '../domain/sync'
 import { demoById } from './demo'
@@ -28,6 +30,7 @@ type Meta = { account: Account; lastSub: string; mergeSnapshot: { backup: Backup
 type MetaRow = { [K in keyof Meta]: { key: K; value: Meta[K] } }[keyof Meta]
 
 const responseCacheLimit = 64
+const artworkRetryAge = 7 * 24 * 60 * 60_000 // a title nothing matched is looked up again after a week
 const mergeSnapshotAge = 30 * 24 * 60 * 60_000
 
 function trackingFields(row: EntryRow) {
@@ -35,6 +38,8 @@ function trackingFields(row: EntryRow) {
   return { status, createdAt, updatedAt, reading, playtimeMinutes, liked, rating, watchlisted }
 }
 
+/** Device-only artwork found by name for an imported title; no `media` means nothing matched. Never synced or backed up. */
+type ArtworkRow = { mediaId: string; media?: Media; expiresAt: number }
 type CatalogRow = { key: string; mediaId: string; media: Media; expiresAt: number }
 
 function groupValues(row: Omit<EntryRow, 'groupsAt'> | undefined, label: string | undefined): Record<GroupName, unknown> {
@@ -88,6 +93,7 @@ class LibraryDatabase extends Dexie {
   declare completions: Table<CompletionRow, string>
   declare episodes: Table<EpisodeRow, [string, number, number]>
   declare catalog: Table<CatalogRow, string>
+  declare artwork: Table<ArtworkRow, string>
   declare responses: Table<ResponseRow, string>
   declare outbox: Table<OutboxRow, [string, string]>
   declare meta: Table<MetaRow, string>
@@ -107,6 +113,7 @@ class LibraryDatabase extends Dexie {
       const links: CatalogRow[] = await tx.table('catalog').toArray()
       for (const { key, mediaId } of links) await tx.table('media').update(mediaId, { catalogRef: key })
     })
+    this.version(4).stores({ artwork: 'mediaId,expiresAt' })
   }
 }
 
@@ -120,7 +127,14 @@ function groupRows<T extends { mediaId: string }>(rows: T[]) {
   return byParent
 }
 
-function displayMedia(owned: OwnedMedia, snapshot?: Media): Media {
+/** What a name match may add to an imported title. Its own name, format and catalog identity stay as they were. */
+function artworkFields(owned: OwnedMedia, match: Media | undefined): Partial<Pick<Media, 'year' | 'genres' | 'poster' | 'description' | 'runtime' | 'countries' | 'language' | 'aliases'>> {
+  if (!match) return {}
+  const { year, genres, poster, description, runtime, countries, language, title, aliases = [] } = match
+  return { year, genres, poster, description, countries, language, aliases: [title, ...aliases], runtime: match.format === owned.format ? runtime : undefined }
+}
+
+function displayMedia(owned: OwnedMedia, snapshot?: Media, artwork?: Media): Media {
   const display = snapshot ?? demoById.get(owned.id)
   if (owned.format === 'BOOK' && owned.bookType) {
     return { ...display, id: owned.id, format: 'BOOK', anime: undefined, bookType: owned.bookType,
@@ -136,13 +150,14 @@ function displayMedia(owned: OwnedMedia, snapshot?: Media): Media {
     description: '',
     genres: [],
     identity: owned.catalogRef ? parseCatalogKey(owned.catalogRef) : undefined,
+    ...artworkFields(owned, artwork),
   }
   if (owned.format === 'BOOK') throw new Error('This book is missing its type.')
   return owned.format === 'GAME' ? { ...base, format: owned.format } : { ...base, format: owned.format, anime: owned.anime }
 }
 
-function libraryEntry(entry: BackupEntry, snapshot?: Media): LibraryEntry {
-  const media = displayMedia(entry.media, snapshot)
+function libraryEntry(entry: BackupEntry, snapshot?: Media, artwork?: Media): LibraryEntry {
+  const media = displayMedia(entry.media, snapshot, artwork)
   const episodes = new Map<string, Episode | undefined>()
   if (media.format === 'SERIES') {
     for (const episode of media.episodes ?? []) {
@@ -176,7 +191,7 @@ export const libraryChanged = 'epilog:library-changed'
 export function createLibrary(name = 'epilog', clock = Date.now, changed: () => void = () => {}) {
   const db = new LibraryDatabase(name)
   const records = [db.media, db.entries, db.completions, db.episodes]
-  const tables = [...records, db.catalog, db.outbox, db.meta]
+  const tables = [...records, db.catalog, db.artwork, db.outbox, db.meta]
 
   async function getMeta<K extends keyof Meta>(key: K) {
     return (await db.meta.get(key))?.value as Meta[K] | undefined
@@ -217,11 +232,12 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
   }
 
   async function read() {
-    return db.transaction('r', [...records, db.catalog], async () => {
+    return db.transaction('r', [...records, db.catalog, db.artwork], async () => {
       const entries = await readEntries()
       const valid = await db.catalog.where('expiresAt').above(clock()).toArray()
+      const artwork = new Map((await db.artwork.where('expiresAt').above(clock()).toArray()).map((row) => [row.mediaId, row.media]))
       const byMedia = new Map(valid.map(({ mediaId, media }) => [mediaId, media]))
-      return new Map(entries.map((entry) => [entry.media.id, libraryEntry(entry, byMedia.get(entry.media.id))]))
+      return new Map(entries.map((entry) => [entry.media.id, libraryEntry(entry, byMedia.get(entry.media.id), artwork.get(entry.media.id))]))
     })
   }
 
@@ -367,8 +383,67 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
       await db.completions.where({ mediaId }).delete()
       await db.episodes.where({ mediaId }).delete()
       await db.catalog.where({ mediaId }).delete()
+      await db.artwork.delete(mediaId)
       await db.entries.delete(mediaId)
       await db.media.delete(mediaId)
+    })
+  }
+
+  async function rawEntry(mediaId: string) {
+    const media = await db.media.get(mediaId)
+    return media && await storedEntry(mediaId, media)
+  }
+
+  /** Changes a saved title's status and returns a way back: `undo` restores the title exactly, unless it was edited since. */
+  async function track(media: Media, change: TrackingChange) {
+    return db.transaction('rw', tables, async () => {
+      const before = await rawEntry(media.id)
+      if (!before) throw new Error('This title is no longer in the library.')
+      // Removing a title also clears its device-only details; undo must not depend on looking them up again.
+      const cached = { catalog: await db.catalog.where({ mediaId: media.id }).first(), artwork: await db.artwork.get(media.id) }
+      const completion = { id: crypto.randomUUID(), date: localDate(new Date(clock())) }
+      let emptied = false
+      await writeEntry(media, (current, now) => {
+        if (!current) throw new Error('This title is no longer in the library.')
+        const entry = changeTracking(current, change, completion, now)
+        emptied = isEmptyEntry(entry)
+        return entry
+      })
+      if (emptied) await remove(media.id)
+      const after = JSON.stringify(await rawEntry(media.id))
+      return { removed: emptied, undo: () => revert(before, after, emptied ? cached : undefined) }
+    })
+  }
+
+  async function revert(before: BackupEntry, expected: string | undefined, cached?: { catalog?: CatalogRow; artwork?: ArtworkRow }) {
+    return db.transaction('rw', tables, async () => {
+      const mediaId = before.media.id
+      const current = await rawEntry(mediaId)
+      if (JSON.stringify(current) !== expected) throw new Error('This title changed since.')
+      const { catalogRef } = before.media
+      if (!current && catalogRef && await db.media.where({ catalogRef }).count()) throw new Error('This title changed since.') // added again under a new id
+      // Stamped now, so the restored values win over the change that may already have synced.
+      const at = Math.max(clock(), (current?.updatedAt ?? before.updatedAt) + 1)
+      const row = await db.entries.get(mediaId)
+      const { media, completions, episodes, ...tracking } = before
+      const restored = { mediaId, ...tracking, updatedAt: at }
+      await db.media.put(media)
+      if (cached?.catalog) await db.catalog.put(cached.catalog)
+      if (cached?.artwork) await db.artwork.put(cached.artwork)
+      await db.entries.put({ ...restored, groupsAt: stampGroups(row, media.label, restored, media.label, at) })
+      const [oldCompletions, oldEpisodes] = await Promise.all([
+        db.completions.where({ mediaId }).primaryKeys(), db.episodes.where({ mediaId }).primaryKeys(),
+      ])
+      await db.completions.bulkDelete(oldCompletions)
+      await db.episodes.bulkDelete(oldEpisodes)
+      await db.completions.bulkPut(completions.map((item) => ({ ...item, mediaId })))
+      await db.episodes.bulkPut(episodes.map((item) => ({ ...item, mediaId, updatedAt: at })))
+      await enqueue([
+        { kind: 'entry', id: mediaId },
+        ...[...new Set([...oldCompletions, ...completions.map(({ id }) => id)])].map((id) => ({ kind: 'completion' as const, id })),
+        ...[...new Set([...oldEpisodes.map(([, season, number]) => episodeId(mediaId, { season, number })), ...episodes.map((item) => episodeId(mediaId, item))])]
+          .map((id) => ({ kind: 'episode' as const, id })),
+      ], at)
     })
   }
 
@@ -450,7 +525,7 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
     })
   }
 
-  async function applyImport(preview: ImportPreview, preferIncoming: boolean): Promise<ImportSummary> {
+  async function applyImport(preview: ImportPreview, preferIncoming: boolean, onProgress?: (share: number) => void): Promise<ImportSummary> {
     return db.transaction('rw', tables, async () => {
       const current = await readEntries()
       if (JSON.stringify(current) !== preview.revision) {
@@ -459,7 +534,8 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
       const titles = await readExistingTitles(current)
       const plan = planImport(preview.parsed, current, preferIncoming, titles)
       const now = clock()
-      for (const item of plan.writes) {
+      for (const [index, item] of plan.writes.entries()) {
+        onProgress?.(index / plan.writes.length)
         const mediaId = item.media.id
         const at = Math.min(item.updatedAt, now)
         const [beforeMedia, before] = await Promise.all([db.media.get(mediaId), db.entries.get(mediaId)])
@@ -536,7 +612,8 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
 
   async function purgeExpired() {
     const now = clock()
-    await db.transaction('rw', db.catalog, db.responses, async () => {
+    await db.transaction('rw', db.catalog, db.artwork, db.responses, async () => {
+      await db.artwork.where('expiresAt').belowOrEqual(now).delete()
       await db.catalog.where('expiresAt').belowOrEqual(now).delete()
       await db.responses.where('expiresAt').belowOrEqual(now).delete()
     })
@@ -653,6 +730,7 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
       }
     } else if (!change.data) {
       await db.catalog.where({ mediaId: change.id }).delete()
+      await db.artwork.delete(change.id)
       await db.entries.delete(change.id)
       await db.media.delete(change.id)
     } else {
@@ -712,6 +790,7 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
       ...completionIds.map((id) => ({ kind: 'completion' as const, id })),
       ...episodes.flatMap((episode) => [to, from].map((mediaId) => ({ kind: 'episode' as const, id: episodeId(mediaId, episode) }))),
     ], clock())
+    await db.artwork.delete(from)
     await db.entries.delete(from)
     await db.media.delete(from)
     if (local) await writeChange(mergeChange(target, { ...local, id: to }), fromLabel)
@@ -835,7 +914,27 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
     })
   }
 
+  /** Imported titles with a name but no catalog ID, and no current answer about their artwork. */
+  async function missingArtwork(): Promise<MatchRequest[]> {
+    return db.transaction('r', db.media, db.artwork, async () => {
+      const known = new Set(await db.artwork.where('expiresAt').above(clock()).primaryKeys())
+      return (await db.media.toArray()).flatMap(({ id, format, anime, label, catalogRef }) =>
+        !catalogRef && label && isImportedId(id) && !known.has(id) && (format === 'MOVIE' || format === 'SERIES')
+          ? [{ id, title: label, format, anime, year: importedYear(id, label) }] : [])
+    })
+  }
+
+  async function storeArtwork(matches: readonly { id: string; media: Media | null }[]) {
+    await db.transaction('rw', db.media, db.artwork, async () => {
+      const now = clock()
+      const kept = await db.media.bulkGet(matches.map(({ id }) => id)) // one may have been removed meanwhile
+      await db.artwork.bulkPut(matches.flatMap(({ id, media }, index) => kept[index]
+        ? [{ mediaId: id, media: media ?? undefined, expiresAt: now + (media ? catalogCacheAge('tmdb') : artworkRetryAge) }] : []))
+    })
+  }
+
   return {
+    missingArtwork, storeArtwork, track,
     read, watch, save, completeToday, uncomplete, savePreference, setEpisode, remove, exportBackup, previewRestore, applyRestore, previewImport, applyImport,
     purgeExpired, refreshSnapshot, readResponse, cacheResponse,
     account, setAccount, lastSub, setCursor, pendingChanges, parkChanges, parkedChanges, hasUnsyncedChanges, acknowledge, applyRemote, resetRemote, commitSync, enqueueAll,

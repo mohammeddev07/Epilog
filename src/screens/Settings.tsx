@@ -7,6 +7,8 @@ import type { ImportSummary } from '../domain/import'
 import { Link } from 'react-router'
 import { useGoogleClientId } from '../data/account'
 import { AccountPanel } from '../ui/AccountPanel'
+import { centerOf } from '../ui/ink'
+import type { InkPoint } from '../ui/ink'
 import { SelectionIndicator } from '../ui/SelectionIndicator'
 
 export const themes = ['system', 'light', 'dark'] as const
@@ -15,7 +17,7 @@ export const appearanceKey = 'epilog:appearance:v1'
 
 export function Settings({ theme, onTheme, storageError, onRestore, onImport }: {
   theme: Theme
-  onTheme: (theme: Theme) => void
+  onTheme: (theme: Theme, from: InkPoint) => void
   storageError: boolean
   onRestore: (count: number) => void
   onImport: (summary: ImportSummary) => void
@@ -43,7 +45,7 @@ export function Settings({ theme, onTheme, storageError, onRestore, onImport }: 
           <legend className="sr-only">Appearance</legend>
           {themes.map((option) => (
             <label key={option}>
-              <input type="radio" name="appearance" checked={theme === option} onChange={() => onTheme(option)} />
+              <input type="radio" name="appearance" checked={theme === option} onChange={(event) => onTheme(option, centerOf(event.currentTarget))} />
               {theme === option && <SelectionIndicator id="appearance-selection" />}
               {option}
             </label>
