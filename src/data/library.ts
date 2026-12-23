@@ -399,6 +399,8 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
     return db.transaction('rw', tables, async () => {
       const before = await rawEntry(media.id)
       if (!before) throw new Error('This title is no longer in the library.')
+      // Removing a title also clears its device-only details; undo must not depend on looking them up again.
+      const cached = { catalog: await db.catalog.where({ mediaId: media.id }).first(), artwork: await db.artwork.get(media.id) }
       const completion = { id: crypto.randomUUID(), date: localDate(new Date(clock())) }
       let emptied = false
       await writeEntry(media, (current, now) => {
@@ -409,21 +411,25 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
       })
       if (emptied) await remove(media.id)
       const after = JSON.stringify(await rawEntry(media.id))
-      return { removed: emptied, undo: () => revert(before, after) }
+      return { removed: emptied, undo: () => revert(before, after, emptied ? cached : undefined) }
     })
   }
 
-  async function revert(before: BackupEntry, expected: string | undefined) {
+  async function revert(before: BackupEntry, expected: string | undefined, cached?: { catalog?: CatalogRow; artwork?: ArtworkRow }) {
     return db.transaction('rw', tables, async () => {
       const mediaId = before.media.id
       const current = await rawEntry(mediaId)
       if (JSON.stringify(current) !== expected) throw new Error('This title changed since.')
+      const { catalogRef } = before.media
+      if (!current && catalogRef && await db.media.where({ catalogRef }).count()) throw new Error('This title changed since.') // added again under a new id
       // Stamped now, so the restored values win over the change that may already have synced.
       const at = Math.max(clock(), (current?.updatedAt ?? before.updatedAt) + 1)
       const row = await db.entries.get(mediaId)
       const { media, completions, episodes, ...tracking } = before
       const restored = { mediaId, ...tracking, updatedAt: at }
       await db.media.put(media)
+      if (cached?.catalog) await db.catalog.put(cached.catalog)
+      if (cached?.artwork) await db.artwork.put(cached.artwork)
       await db.entries.put({ ...restored, groupsAt: stampGroups(row, media.label, restored, media.label, at) })
       const [oldCompletions, oldEpisodes] = await Promise.all([
         db.completions.where({ mediaId }).primaryKeys(), db.episodes.where({ mediaId }).primaryKeys(),

@@ -58,6 +58,34 @@ describe('IndexedDB library', () => {
     expect(isWatchlisted((await store.read()).get(game.id)!)).toBe(true)
   })
 
+  it('brings back the poster and catalog details with a title whose removal is undone', async () => {
+    const store = open()
+    const imported = { media: { id: 'lb-heat-1', format: 'MOVIE' as const, anime: false, label: 'Heat' }, status: 'Planned' as const, createdAt: 1, updatedAt: 1, completions: [], episodes: [] }
+    await store.applyImport(await store.previewImport({ source: 'letterboxd', entries: [imported], skipped: [] }), false)
+    await store.storeArtwork([{ id: 'lb-heat-1', media: catalogFilm }])
+    await store.savePreference(catalogGame, { kind: 'watchlist', value: true })
+    const before = [...(await store.read()).values()].map(({ media }) => media)
+    expect(before.map(({ poster }) => poster).sort()).toEqual([film.poster, game.poster].sort())
+
+    for (const media of before) {
+      const { removed, undo } = await store.track(media, 'unlisted')
+      expect([removed, (await store.read()).has(media.id)]).toEqual([true, false])
+      await undo()
+      expect((await store.read()).get(media.id)?.media).toEqual(media)
+    }
+    expect([await store.missingArtwork(), await store.missingSnapshots()]).toEqual([[], []])
+  })
+
+  it('does not duplicate a catalog title that was added again before the undo', async () => {
+    const store = open()
+    await store.savePreference(catalogGame, { kind: 'watchlist', value: true })
+    const [saved] = (await store.read()).values()
+    const { undo } = await store.track(saved.media, 'unlisted')
+    await store.savePreference(catalogGame, { kind: 'like', value: true })
+    await expect(undo()).rejects.toThrow('changed since')
+    expect([...(await store.read()).values()].map(({ liked, media }) => [liked, media.title])).toEqual([[true, game.title]])
+  })
+
   it('keeps artwork found for an imported title on this device only', async () => {
     let now = 1_000_000
     const store = open(undefined, () => now)
