@@ -27,6 +27,61 @@ afterEach(async () => {
 })
 
 describe('IndexedDB library', () => {
+  it('undoes a status change exactly, and leaves later edits alone', async () => {
+    const store = open()
+    await store.setAccount(account)
+    await store.savePreference(film, { kind: 'watchlist', value: true })
+    await store.savePreference(film, { kind: 'rating', value: 4 })
+    const before = (await store.exportBackup()).entries[0]
+
+    const finished = await store.track(film, 'Completed')
+    const entry = (await store.read()).get(film.id)!
+    expect([entry.status, entry.completions.length, isWatchlisted(entry), entry.rating]).toEqual(['Completed', 1, false, 4])
+    await finished.undo()
+    const after = (await store.exportBackup()).entries[0]
+    expect({ ...after, updatedAt: 0 }).toEqual({ ...before, updatedAt: 0 })
+    expect(after.updatedAt).toBeGreaterThan(before.updatedAt)
+
+    const dropped = await store.track(film, 'Dropped')
+    await store.savePreference(film, { kind: 'like', value: true })
+    await expect(dropped.undo()).rejects.toThrow('changed since')
+    expect((await store.read()).get(film.id)).toMatchObject({ status: 'Dropped', liked: true })
+  })
+
+  it('removes a title that leaves the Watchlist with nothing else saved, and can bring it back', async () => {
+    const store = open()
+    await store.savePreference(game, { kind: 'watchlist', value: true })
+    const { removed, undo } = await store.track(game, 'unlisted')
+    expect([removed, (await store.read()).size]).toEqual([true, 0])
+    await expect(store.track(game, 'Completed')).rejects.toThrow('no longer in the library')
+    await undo()
+    expect(isWatchlisted((await store.read()).get(game.id)!)).toBe(true)
+  })
+
+  it('keeps artwork found for an imported title on this device only', async () => {
+    let now = 1_000_000
+    const store = open(undefined, () => now)
+    await store.setAccount(account)
+    const entry = (id: string, label: string) => ({ media: { id, format: 'MOVIE' as const, anime: false, label }, status: 'Completed' as const, createdAt: 1, updatedAt: 1, completions: [], episodes: [] })
+    await store.applyImport(await store.previewImport({ source: 'letterboxd', entries: [entry('lb-heat-1', 'Heat'), entry('lb-lost-2', 'Lost Film')], skipped: [] }), false)
+    expect(await store.missingArtwork()).toEqual([
+      { id: 'lb-heat-1', title: 'Heat', format: 'MOVIE', anime: false, year: undefined },
+      { id: 'lb-lost-2', title: 'Lost Film', format: 'MOVIE', anime: false, year: undefined },
+    ])
+    await store.storeArtwork([{ id: 'lb-heat-1', media: { ...catalogFilm, title: 'Heat (US)' } }, { id: 'lb-lost-2', media: null }, { id: 'lb-gone', media: null }])
+    expect((await store.read()).get('lb-heat-1')?.media).toMatchObject({ id: 'lb-heat-1', title: 'Heat', poster: film.poster, runtime: film.runtime, identity: undefined })
+    expect(await store.missingArtwork()).toEqual([])
+
+    // Nothing about the match reaches a sync request or a backup.
+    expect(JSON.stringify([await store.pendingChanges(10), await store.exportBackup()])).not.toMatch(/tmdb|poster|Heat \(US\)/)
+
+    now += 8 * 24 * 60 * 60_000
+    expect((await store.missingArtwork()).map(({ id }) => id)).toEqual(['lb-lost-2'])
+    await store.remove('lb-heat-1')
+    await store.clearAll()
+    expect((await store.read()).size).toBe(0)
+  })
+
   it('upgrades a version-one library while preserving its tracking data', async () => {
     const name = crypto.randomUUID()
     const original = new Dexie(name)

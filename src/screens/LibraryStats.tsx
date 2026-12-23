@@ -1,12 +1,19 @@
 import { ArrowLeftIcon } from '@phosphor-icons/react'
 import type { CSSProperties } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useRuntimeBackfill } from '../data/useCatalog'
 import type { CatalogIdentity } from '../domain/identity'
 import type { LibraryEntry } from '../domain/media'
-import { isFinished, kinds, libraryStats } from '../domain/stats'
+import { discoverSections } from '../domain/catalog'
+import type { DiscoverSection } from '../domain/catalog'
+import { inCategory } from '../domain/media'
+import { isFinished, kinds, libraryStats, monthlyCompletions, statusCounts } from '../domain/stats'
 import type { Ranked } from '../domain/stats'
 import { bookTypeLabels } from '../domain/books'
+import { CategoryPicker } from '../ui/CategoryPicker'
+import { DecodeText } from '../ui/DecodeText'
+import { Odometer } from '../ui/Odometer'
+import { StatusTiles } from '../ui/StatusTiles'
 import { iconSize } from '../ui/tokens'
 
 const count = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
@@ -14,6 +21,8 @@ const oneDecimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }
 /** Whole hours from 10 up; one decimal below, so short libraries don't read as 0. */
 export const formatHours = (minutes: number) => (minutes >= 600 ? count : oneDecimal).format(minutes / 60)
 const month = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
+const shortMonth = new Intl.DateTimeFormat(undefined, { month: 'short' })
+const monthDate = (key: string) => new Date(`${key}-01T00:00:00`)
 const regions = new Intl.DisplayNames(undefined, { type: 'region' })
 const languages = new Intl.DisplayNames(undefined, { type: 'language' })
 const name = (names: Intl.DisplayNames, code: string) => { try { return names.of(code) ?? code } catch { return code } }
@@ -39,7 +48,37 @@ function Bars({ title, rows, format = count.format }: { title: string; rows: Ran
   )
 }
 
-export function LibraryStats({ entries }: { entries: readonly LibraryEntry[] }) {
+/** Finished titles per month for the last year. One series, so the columns need no legend; the busiest is labelled. */
+function Months({ rows }: { rows: Ranked }) {
+  const max = Math.max(...rows.map(([, value]) => value))
+  if (!max) return null
+  const peak = rows.findLastIndex(([, value]) => value === max)
+  return (
+    <section className="months" aria-labelledby="months-heading">
+      <h2 id="months-heading">Finished in the last 12 months</h2>
+      <ol>
+        {rows.map(([key, value], index) => (
+          <li key={key} title={`${month.format(monthDate(key))}: ${value}`}>
+            <span className="sr-only">{month.format(monthDate(key))}: {value}</span>
+            <span className="months-value" aria-hidden="true">{index === peak ? value : ''}</span>
+            <span className="months-column" aria-hidden="true" data-empty={!value || undefined} style={{ '--share': value / max } as CSSProperties} />
+            <span className="months-label" aria-hidden="true">{shortMonth.format(monthDate(key)).slice(0, 1)}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+const everything = 'All'
+const verbs: Record<DiscoverSection, string> = { Movies: 'Watched', 'TV Shows': 'Watched', Anime: 'Watched', Games: 'Played', Books: 'Read' }
+
+export function LibraryStats({ entries: all, category }: { entries: readonly LibraryEntry[]; category?: DiscoverSection }) {
+  const navigate = useNavigate()
+  const entries = category ? all.filter(({ media }) => inCategory(media, category)) : all
+  const title = category ? `${category === 'TV Shows' ? 'TV show' : category === 'Movies' ? 'Movie' : category === 'Games' ? 'Game' : category === 'Books' ? 'Book' : category} stats` : 'Stats'
+  const counts = statusCounts(entries)
+  const answered = counts.Completed + counts.Dropped
   const stats = libraryStats(entries)
   const hours = (minutes: number) => `${formatHours(minutes)} hr`
   const untimed = entries.filter((entry) => entry.media.format !== 'GAME' && entry.media.format !== 'BOOK' && !entry.media.runtime && entry.media.identity &&
@@ -50,7 +89,7 @@ export function LibraryStats({ entries }: { entries: readonly LibraryEntry[] }) 
   // Only figures with something to say: empty and zero values are left out rather than shown as 0.
   const figures = ([
     totalMinutes ? [formatHours(totalMinutes), days >= 1 ? `Hours, about ${oneDecimal.format(days)} days` : 'Hours watched and played'] : null,
-    [count.format(stats.finished), 'Titles finished'],
+    category && answered && counts.Dropped ? [`${Math.round(counts.Completed / answered * 100)}%`, `Finished, not dropped, of ${count.format(answered)}`] : null,
     stats.episodes ? [count.format(stats.episodes), 'Episodes watched'] : null,
     stats.finishedThisYear ? [count.format(stats.finishedThisYear), `Finished in ${new Date().getFullYear()}`] : null,
     stats.genres[0] ? [stats.genres[0][0], 'Top genre'] : null,
@@ -60,22 +99,34 @@ export function LibraryStats({ entries }: { entries: readonly LibraryEntry[] }) 
     stats.busiestMonth && stats.busiestMonth[1] > 1 ? [month.format(new Date(`${stats.busiestMonth[0]}-01T00:00:00`)), `Busiest month, ${stats.busiestMonth[1]} finished`] : null,
     stats.backlogMinutes ? [formatHours(stats.backlogMinutes), 'Hours on your watchlist'] : null,
   ] as const).filter((figure) => figure !== null)
-  const byKind = kinds.map((kind) => [kind, stats.minutesByKind[kind]] as const).filter(([, minutes]) => minutes > 0)
+  const byKind = category ? [] : kinds.map((kind) => [kind, stats.minutesByKind[kind]] as const).filter(([, minutes]) => minutes > 0)
 
   return (
     <>
       <header className="page-intro">
         <div>
-          <Link className="text-action back-link" to="/library"><ArrowLeftIcon size={iconSize.sm} aria-hidden="true" /> Library</Link>
-          <h1 tabIndex={-1}>Stats</h1>
+          <Link className="text-action back-link" to={category ? `/library?category=${encodeURIComponent(category)}` : '/library'}><ArrowLeftIcon size={iconSize.sm} aria-hidden="true" /> {category ?? 'Library'}</Link>
+          <h1 tabIndex={-1} aria-label={title}><DecodeText key={title} text={title} /></h1>
           <p>Your viewing, playing, and reading totals.</p>
         </div>
       </header>
+      {all.length ? (
+        <CategoryPicker value={category ?? everything} options={[everything, ...discoverSections]} label="Stats for" onChange={(value) =>
+          void navigate(`/library?${new URLSearchParams(value === everything ? { view: 'stats' } : { view: 'stats', category: value })}`, { replace: true })} />
+      ) : null}
       {entries.length ? (
         <>
+          {category ? (
+            <StatusTiles entries={entries} done={verbs[category]} value="" onChange={(status) => void navigate(`/library?${new URLSearchParams({ category, status })}`)} />
+          ) : (
+            <dl className="status-tiles">
+              {Object.entries(counts).map(([status, value]) => <div key={status}><dt>{status === 'Completed' ? 'Finished' : status}</dt><dd><Odometer value={value} /></dd></div>)}
+            </dl>
+          )}
           <dl className="figures">
-            {figures.map(([value, label]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            {figures.map(([value, label]) => <div key={label}><dt>{label}</dt><dd>{/\d/.test(value) && !/[a-z]{3}/i.test(value) ? <Odometer value={value} /> : value}</dd></div>)}
           </dl>
+          <Months rows={monthlyCompletions(entries)} />
           {stats.reading.titles > 0 && <section className="shelf reading-stats" aria-labelledby="reading-stats">
             <h2 id="reading-stats">Reading</h2>
             <dl className="figures">
@@ -95,7 +146,7 @@ export function LibraryStats({ entries }: { entries: readonly LibraryEntry[] }) 
             <p className="muted stats-note" role="status">
               {working
                 ? `Adding runtimes for ${stats.missingRuntime} ${stats.missingRuntime === 1 ? 'title' : 'titles'}…`
-                : `Hours leave out ${stats.missingRuntime} ${stats.missingRuntime === 1 ? 'title' : 'titles'} without a known runtime. They’re added the next time you open Stats online.`}
+                : `Hours leave out ${stats.missingRuntime} ${stats.missingRuntime === 1 ? 'title' : 'titles'} whose runtime or episode count isn’t known.`}
             </p>
           ) : null}
           <div className="bars-grid">
@@ -114,7 +165,7 @@ export function LibraryStats({ entries }: { entries: readonly LibraryEntry[] }) 
         </>
       ) : (
         <div className="empty-state">
-          <h2>No stats yet</h2>
+          <h2>{category ? `No ${category === 'TV Shows' ? 'TV shows' : category.toLowerCase()} yet` : 'No stats yet'}</h2>
           <p>Your stats appear as you log what you watch and play.</p>
           <Link className="button button-secondary" to="/search">Find a title</Link>
         </div>

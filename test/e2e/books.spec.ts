@@ -77,7 +77,7 @@ test('adds a book, updates and completes its progress, and restores it on a phon
     await target.getByRole('link', { name: 'Library', exact: true }).first().click()
     await target.getByRole('navigation', { name: 'Library sections' }).getByRole('link', { name: /^Books/ }).click()
     const grid = target.getByRole('list', { name: 'Library titles' })
-    await expect(grid.getByRole('link')).toHaveCount(2)
+    await expect(target.getByRole('region', { name: 'Saved titles' }).getByRole('list').getByRole('link')).toHaveCount(2)
     await target.getByRole('button', { name: 'Filter', exact: true }).click()
     await target.getByRole('dialog', { name: 'Filter and sort' }).getByLabel('Book type').selectOption('Manhwa')
     await target.getByRole('dialog', { name: 'Filter and sort' }).getByRole('button', { name: 'Done' }).click()

@@ -21,7 +21,7 @@ export function Poster({ media, sharedId, eager = false }: { media: Media; share
   const loading = Boolean(media.poster && media.poster !== loadedSource && media.poster !== failedSource)
 
   return (
-    <div className="poster-art" data-poster-id={sharedId} data-loading={loading || undefined}>
+    <div className="poster-art" data-poster-id={sharedId} data-loading={loading || undefined} data-loaded={(media.poster && media.poster === loadedSource) || undefined}>
       {media.poster && failedSource !== media.poster ? (
         <img
           src={media.poster}
@@ -85,9 +85,11 @@ interface GridProps {
   onComplete?: QuickComplete
   titleLink?: (media: Media) => string
   highlightId?: string
+  /** Off where the list's own heading already says the status. */
+  showStatus?: boolean
 }
 
-export function PosterGrid({ items, entries, shelf, onLog, onComplete, titleLink, highlightId }: GridProps) {
+export function PosterGrid({ items, entries, shelf, onLog, onComplete, titleLink, highlightId, showStatus = true }: GridProps) {
   const animate = useMotionEnabled()
   const byKey = new Map([...entries.values()].map((entry) => [mediaKey(entry.media), entry]))
 
@@ -101,7 +103,7 @@ export function PosterGrid({ items, entries, shelf, onLog, onComplete, titleLink
           const content = <>
             <span className="poster-frame">
               <Poster media={media} sharedId={id} eager={index < 6} />
-              {entry?.status ? (
+              {showStatus && entry?.status ? (
                 <motion.span
                   key={entry.status}
                   initial={animate ? 'hidden' : false}

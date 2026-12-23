@@ -92,6 +92,10 @@ export function isWatchlisted(entry?: LibraryEntry) {
   return entry?.watchlisted ?? entry?.status === 'Planned'
 }
 
+export function finishedVerb(media: Pick<Media, 'format'>) {
+  return media.format === 'BOOK' ? 'read' : media.format === 'GAME' ? 'played' : 'watched'
+}
+
 export function primaryCategory(media: Media): Exclude<Category, 'All'> {
   if (media.format === 'BOOK') return 'Books'
   if (media.anime) return 'Anime'
@@ -267,6 +271,18 @@ export function removeCompletion(entry: LibraryEntry, now: number): LibraryEntry
   const completions = entry.completions.filter((item) => item !== latest)
   const progress = entry.watched.length > 0 || Boolean(entry.reading?.count) || Boolean(entry.playtimeMinutes)
   return { ...entry, completions, status: completions.length ? 'Completed' : progress ? 'In progress' : undefined, updatedAt: now }
+}
+
+/** A status, or `unlisted` to take the title off the Watchlist. */
+export type TrackingChange = Status | 'unlisted'
+
+/** One-step status change from a list. Any status but Planned also takes the title off the Watchlist, so it leaves that list. */
+export function changeTracking(entry: LibraryEntry, change: TrackingChange, completion: Completion, now: number): LibraryEntry {
+  if (change === 'unlisted') return { ...entry, status: entry.status === 'Planned' ? undefined : entry.status, watchlisted: false, updatedAt: now }
+  const next = updateEntry(entry.media, entry, {
+    status: change, playtimeMinutes: entry.playtimeMinutes, completion: change === 'Completed' ? completion : undefined,
+  }, now)
+  return { ...next, watchlisted: change === 'Planned' ? true : entry.watchlisted === undefined ? undefined : false }
 }
 
 /** Nothing left worth keeping: no status, preference or progress. */

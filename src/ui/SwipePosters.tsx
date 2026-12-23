@@ -1,4 +1,4 @@
-import { animate, motion, useMotionTemplate, useMotionValue, useTransform } from 'motion/react'
+import { animate, motion, useMotionTemplate, useMotionValue, useSpring, useTransform, useVelocity } from 'motion/react'
 import type { MotionValue } from 'motion/react'
 import { useLayoutEffect, useRef } from 'react'
 import type { PointerEvent } from 'react'
@@ -28,19 +28,21 @@ interface Gesture {
 // Depth deck, scrubbed by the track offset: p is a cover's distance from centre in slides (0 centre, ±1 neighbours).
 const depth = (p: number) => Math.min(1, Math.abs(p))
 
-function Cover({ media, position, offset, slot }: { media: Media; position: number; offset: MotionValue<number>; slot: number }) {
+function Cover({ media, position, offset, slot, tilt }: { media: Media; position: number; offset: MotionValue<number>; slot: number; tilt: MotionValue<number> }) {
   const p = useTransform(offset, (value) => (value + position * slideWidth) / slideWidth)
+  const x = useTransform(p, (value) => `${Math.max(-1, Math.min(1, value)) * -14}%`) // neighbours tuck in, so a phone shows their edges
   const scale = useTransform(p, (value) => 1 - 0.14 * depth(value))
   const rotateY = useTransform(p, (value) => Math.max(-1, Math.min(1, value)) * -22)
   const zIndex = useTransform(p, (value) => 10 - Math.round(depth(value) * 10))
   const shade = useTransform(p, (value) => depth(value) * 0.5)
   const glow = useTransform(p, (value) => 0.6 * (1 - depth(value)))
+  const blur = useTransform(p, (value) => `blur(${(depth(value) * 3).toFixed(2)}px)`)
   const parallax = useTransform(p, (value) => `${Math.max(-1, Math.min(1, value)) * -7}%`)
 
   return (
     <motion.div
       className="popular-cover" data-slot={slot}
-      style={{ left: position * slideWidth + '%', scale, rotateY, zIndex, transformPerspective: 1100, '--parallax': parallax } as never}
+      style={{ left: position * slideWidth + '%', x, scale, rotateY, rotateZ: tilt, filter: blur, zIndex, transformPerspective: 1100, '--parallax': parallax } as never}
     >
       {media.poster ? <motion.img className="popular-glow" src={media.poster} alt="" style={{ opacity: glow }} draggable={false} referrerPolicy="no-referrer" /> : null}
       <Poster media={media} sharedId={popularPosterId(media)} eager />
@@ -61,6 +63,8 @@ export function SwipePosters({ items, index, onStep, detailId }: {
   const stageId = posterId + '-stage'
   const offset = useMotionValue(-index * slideWidth)
   const transform = useMotionTemplate`${offset}%`
+  // Covers lean with the speed of the drag, then straighten.
+  const tilt = useSpring(useTransform(useVelocity(offset), [-700, 0, 700], [-7, 0, 7], { clamp: true }), { stiffness: 260, damping: 24 })
   const previousIndex = useRef(index)
   const gesture = useRef<Gesture | undefined>(undefined)
   const first = Math.max(0, index - 1)
@@ -140,7 +144,7 @@ export function SwipePosters({ items, index, onStep, detailId }: {
     >
       <motion.div className="popular-track" style={{ x: transform }} aria-hidden="true">
         {items.slice(first, index + 2).map((media, slot) => (
-          <Cover key={mediaKey(media)} media={media} position={first + slot} offset={offset} slot={first + slot - index} />
+          <Cover key={mediaKey(media)} media={media} position={first + slot} offset={offset} slot={first + slot - index} tilt={tilt} />
         ))}
       </motion.div>
     </div>

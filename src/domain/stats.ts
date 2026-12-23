@@ -11,6 +11,28 @@ export type Ranked = readonly (readonly [string, number])[]
 const kindOf = (media: Exclude<Media, { format: 'BOOK' }>): Kind =>
   media.format === 'GAME' ? 'Games' : media.anime ? 'Anime' : media.format === 'MOVIE' ? 'Movies' : 'TV shows'
 export const isFinished = (entry: LibraryEntry) => entry.status === 'Completed' || entry.completions.length > 0
+
+/** The four lists a section is organized into. A finished title kept on the Watchlist counts in both. */
+export function statusCounts(entries: readonly LibraryEntry[]) {
+  return {
+    'In progress': entries.filter(({ status }) => status === 'In progress').length,
+    Watchlist: entries.filter(isWatchlisted).length,
+    Completed: entries.filter(({ status }) => status === 'Completed').length,
+    Dropped: entries.filter(({ status }) => status === 'Dropped').length,
+  }
+}
+export type StatusView = keyof ReturnType<typeof statusCounts>
+
+/** Completions in each of the last twelve months, oldest first, as [YYYY-MM, count]. */
+export function monthlyCompletions(entries: readonly LibraryEntry[], today = localDate()): Ranked {
+  const [year, month] = today.split('-').map(Number)
+  const dates = entries.flatMap(({ completions }) => completions.map(({ date }) => date.slice(0, 7)))
+  return Array.from({ length: 12 }, (_, index) => {
+    const key = new Date(Date.UTC(year, month - 12 + index, 1)).toISOString().slice(0, 7)
+    return [key, dates.filter((date) => date === key).length] as const
+  })
+}
+
 const isSeen = (entry: LibraryEntry) => isFinished(entry) || entry.status === 'In progress'
 
 /** Monday-based week number for a YYYY-MM-DD date (1970-01-01 was a Thursday). */
@@ -29,6 +51,8 @@ function minutesSpent(entry: LibraryEntry) {
   const { media } = entry
   if (media.format === 'GAME') return entry.playtimeMinutes
   if (!media.runtime) return undefined
+  // An import can say a series is finished without saying how many episodes it has.
+  if (media.format === 'SERIES' && isFinished(entry) && !episodesSeen(entry)) return undefined
   return media.format === 'MOVIE' ? media.runtime * Math.max(1, entry.completions.length) : media.runtime * episodesSeen(entry)
 }
 

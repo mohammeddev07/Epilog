@@ -1,6 +1,8 @@
 import { interleave, maxCatalogPage, releaseYearRange, searchResultLimit, uniqueMedia } from '../src/domain/catalog'
 import type { BrowseQuery, DiscoverQuery, DiscoverSection } from '../src/domain/catalog'
 import { catalogKey } from '../src/domain/identity'
+import { comparableTitle, parseImportedTitle, searchVariants } from '../src/domain/match'
+import type { MatchRequest } from '../src/domain/match'
 import { episodeKey, inCategory, isCalendarDate } from '../src/domain/media'
 import type { Episode, Media } from '../src/domain/media'
 import { CatalogFailure, Cooldown, externalId, nonnegativeInteger, plainText, providerJson, record, records, validYear } from './http'
@@ -41,6 +43,11 @@ function extras(raw: JsonObject, entity: WatchEntity) {
   return { ...(runtime ? { runtime } : {}), ...(countries.length ? { countries } : {}), ...(language ? { language } : {}) }
 }
 
+function posterUrl(value: unknown) {
+  const path = plainText(value, 180)
+  return /^\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(path) ? `https://image.tmdb.org/t/p/w500${path}` : undefined
+}
+
 function watchMedia(raw: JsonObject, entity: WatchEntity): Media | undefined {
   const id = externalId(raw.id)
   const title = plainText(entity === 'movie' ? raw.title : raw.name, 220)
@@ -48,7 +55,6 @@ function watchMedia(raw: JsonObject, entity: WatchEntity): Media | undefined {
   const identity = { provider: 'tmdb', entity, id } as const
   const listedGenres = Array.isArray(raw.genre_ids) ? raw.genre_ids : records(raw.genres).map((genre) => genre.id)
   const date = entity === 'movie' ? raw.release_date : raw.first_air_date
-  const poster = plainText(raw.poster_path, 180)
   const original = plainText(entity === 'movie' ? raw.original_title : raw.original_name, 220)
   const base = {
     id: catalogKey(identity),
@@ -58,7 +64,7 @@ function watchMedia(raw: JsonObject, entity: WatchEntity): Media | undefined {
     year: typeof date === 'string' ? validYear(Number(date.slice(0, 4))) : undefined,
     genres: listedGenres.flatMap((id: unknown) => typeof id === 'number' && genres[id] ? [genres[id]] : []),
     description: plainText(raw.overview, 1600),
-    poster: /^\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(poster) ? `https://image.tmdb.org/t/p/w500${poster}` : undefined,
+    poster: posterUrl(raw.poster_path),
     aliases: original && original !== title ? [original] : undefined,
     anime: raw.original_language === 'ja' && listedGenres.includes(animationGenre),
     ...extras(raw, entity),
@@ -134,6 +140,42 @@ export class TmdbAdapter {
     const media = watchMedia(await this.request(token, `/${entity}/${id}`), entity)
     if (!media || media.identity?.id !== id) throw new CatalogFailure(404)
     return media
+  }
+
+  /**
+   * The best catalog title for an imported name, or undefined. A film must agree on its year when the import has one,
+   * and otherwise on its exact name. An anime must be Asian animation, since its romanized name rarely matches ours.
+   */
+  async match(token: string | undefined, wanted: MatchRequest): Promise<Media | undefined> {
+    const parsed = wanted.anime ? parseImportedTitle(wanted.title) : { base: wanted.title, season: undefined, year: undefined }
+    const year = wanted.year ?? parsed.year
+    const entity: WatchEntity = wanted.format === 'MOVIE' ? 'movie' : 'tv'
+    const other: WatchEntity = entity === 'movie' ? 'tv' : 'movie'
+    const names = wanted.anime ? searchVariants(wanted.title) : [wanted.title]
+    // Three searches at most, then one detail call. An OVA, or a series logged on Letterboxd, may be listed as the other kind.
+    const searches = (wanted.anime ? [...names.slice(0, 2).map((name) => [entity, name] as const), [other, names[0]] as const, ...names.slice(2).map((name) => [entity, name] as const)]
+      : [[entity, wanted.title] as const, [other, wanted.title] as const]).slice(0, 3)
+    for (const [kind, query] of searches) {
+      const { results } = await this.request(token, `/search/${kind}`, { query, include_adult: 'false' })
+      const found = records(results).flatMap((raw) => {
+        const media = watchMedia(raw, kind)
+        if (!media) return []
+        if (wanted.anime && !(media.genres.includes(genres[animationGenre]) && ['ja', 'zh', 'ko'].includes(media.language ?? ''))) return []
+        return [media]
+      })
+      const exact = (media: Media) => [media.title, ...(media.aliases ?? [])].some((name) => comparableTitle(name) === comparableTitle(query))
+      const near = (media: Media, years: number) => year !== undefined && media.year !== undefined && Math.abs(media.year - year) <= years
+      const best = found.find((media) => exact(media) && near(media, 0)) ?? found.find((media) => exact(media) && near(media, 1)) ??
+        (kind === entity ? found.find((media) => near(media, 0)) : undefined) ?? found.find((media) => exact(media) && near(media, 3)) ?? found.find((media) => exact(media) && (year === undefined || wanted.anime)) ?? (wanted.anime ? found[0] : undefined)
+      if (!best?.identity) continue
+      const raw = await this.request(token, `/${kind}/${best.identity.id}`)
+      const detail = watchMedia(raw, kind) ?? best
+      if (!parsed.season || parsed.season < 2 || kind !== 'tv') return detail
+      // A later season is its own entry in the import: show that season's art and year when the catalog lists it.
+      const season = records(raw.seasons).find((item) => item.season_number === parsed.season)
+      const aired = typeof season?.air_date === 'string' ? validYear(Number(season.air_date.slice(0, 4))) : undefined
+      return { ...detail, poster: posterUrl(season?.poster_path) ?? detail.poster, year: aired }
+    }
   }
 
   async season(token: string | undefined, id: string, season: number) {

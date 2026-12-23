@@ -9,7 +9,7 @@
  *
  * Rationale
  * - Colors are monochrome: black on white and white on black, one neutral scale. Poster art carries the
- *   colour. --danger and --success are the only hues, kept for state.
+ *   colour. --danger, --success and --progress are the only hues, kept for state.
  * - Type scale: the 18 sizes in use collapsed to their clusters (12/13/14/16px + fluid headings).
  * - Weights: Schibsted Grotesk is variable; the 13 weights in use clustered into 5 steps.
  * - Radii: kept the three established steps (rounded to 8/14/20px) plus 6px for thumbnails.
@@ -53,6 +53,8 @@
   --red-700: #9f292a;
   --green-300: #9fd6aa;
   --green-700: #2b6a3c;
+  --blue-400: #6ea8ff;
+  --blue-600: #1d5fd1;
 
   /* ---- Semantic colors: black on white (light), white on black (dark) ---- */
   --bg: light-dark(var(--white), var(--black));
@@ -70,6 +72,7 @@
   --focus: var(--accent);
   --danger: light-dark(var(--red-700), var(--red-300));
   --success: light-dark(var(--green-700), var(--green-300));
+  --progress: light-dark(var(--blue-600), var(--blue-400));    /* work under way, and its finish; ≥4.5:1 under --on-accent */
   /* Chart marks: one neutral for single-series bars, ≥3:1 on both surfaces (dataviz validator, contrast check). */
   --chart: light-dark(var(--gray-600), var(--gray-400));
   /* Controls drawn on top of poster art: same in both themes because the art is. */
@@ -156,6 +159,7 @@
 
   /* ---- Elevation ---- */
   --shadow-sm: 0 2px 8px rgb(0 0 0 / 18%);
+  --shadow-lift: 0 18px 40px light-dark(rgb(0 0 0 / 22%), rgb(0 0 0 / 70%));
   --shadow-md: 0 12px 32px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 50%));
   --z-below: -1;
   --z-raised: 1;
