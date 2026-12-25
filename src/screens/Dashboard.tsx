@@ -5,15 +5,18 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { browseModes, defaultPopularCategory, defaultReleasePeriod, discoverSections, popularTitle } from '../domain/catalog'
 import type { BrowseQuery, DiscoverSection } from '../domain/catalog'
+import { useBrowseTitles } from '../data/useBrowseTitles'
 import { inOrder, readWatchlistOrder } from '../data/watchlist-order'
 import { isWatchlisted, primaryCategory } from '../domain/media'
 import type { LibraryEntry } from '../domain/media'
 import { BrowseShelf } from '../ui/BrowseShelf'
 import { CategoryPicker } from '../ui/CategoryPicker'
+import { FeaturedTitle } from '../ui/FeaturedTitle'
 import { ProgressList } from '../ui/MediaCards'
 import type { OpenLog, QuickComplete } from '../ui/MediaCards'
 import { ReleaseDatePicker } from '../ui/ReleaseDatePicker'
 import { iconSize } from '../ui/tokens'
+import { useDesktop } from '../ui/useDesktop'
 
 export function Dashboard({ entries, onLog, onComplete }: {
   entries: ReadonlyMap<string, LibraryEntry>
@@ -23,12 +26,23 @@ export function Dashboard({ entries, onLog, onComplete }: {
   const [category, setCategory] = useState<DiscoverSection>(defaultPopularCategory)
   const [bookType, setBookType] = useState<BookType>()
   const [period, setPeriod] = useState(defaultReleasePeriod)
+  const desktop = useDesktop()
+  const popularQuery: BrowseQuery = { mode: 'popular', bookType: category === 'Books' ? bookType : undefined }
+  const popular = useBrowseTitles(category, popularQuery)
   const recent = [...entries.values()].sort((a, b) => b.updatedAt - a.updatedAt)
   const inProgress = recent.filter((entry) => entry.status === 'In progress').slice(0, 3)
   // Whatever you dragged to the top of a Watchlist comes first here too.
   const queues = Object.values(readWatchlistOrder())
   const tops = Array.from({ length: 3 }, (_, index) => queues.flatMap((ids) => ids[index] ?? [])).flat()
   const planned = inOrder(recent.filter((entry) => isWatchlisted(entry) && entry.status !== 'In progress' && entry.status !== 'Completed'), tops, ({ media }) => media.id).slice(0, 3)
+
+  const searchPrompt = entries.size ? null : (
+    <Link className="search-prompt" to="/search">
+      <MagnifyingGlassIcon size={iconSize.sm} aria-hidden="true" />
+      <span>Search movies, TV, anime, games, and books</span>
+      <ArrowRightIcon size={iconSize.md} aria-hidden="true" />
+    </Link>
+  )
 
   return (
     <>
@@ -37,7 +51,9 @@ export function Dashboard({ entries, onLog, onComplete }: {
           <h1 tabIndex={-1}>Dashboard</h1>
           <p>{entries.size ? 'Pick up where you left off.' : 'Start your library with a title you’ve watched, played, or read.'}</p>
         </div>
+        {desktop ? searchPrompt : null}
       </header>
+      {desktop ? <FeaturedTitle feed={popular} query={popularQuery} /> : null}
 
       {inProgress.length ? (
         <section className="shelf progress-row" aria-labelledby="continue-heading">
@@ -52,18 +68,12 @@ export function Dashboard({ entries, onLog, onComplete }: {
         </section>
       ) : null}
 
-      {!entries.size ? (
-        <Link className="search-prompt" to="/search">
-          <MagnifyingGlassIcon size={iconSize.sm} aria-hidden="true" />
-          <span>Search movies, TV, anime, games, and books</span>
-          <ArrowRightIcon size={iconSize.md} aria-hidden="true" />
-        </Link>
-      ) : null}
+      {desktop ? null : searchPrompt}
 
       {browseModes.map((mode) => {
-        const query: BrowseQuery = { ...(mode === 'release' ? { mode, period } : { mode }), bookType: category === 'Books' ? bookType : undefined }
+        const query: BrowseQuery = mode === 'popular' ? popularQuery : { ...(mode === 'release' ? { mode, period } : { mode }), bookType: popularQuery.bookType }
         return (
-          <BrowseShelf key={mode} category={category} query={query} entries={entries} onLog={onLog} onComplete={onComplete}>
+          <BrowseShelf key={mode} category={category} query={query} feed={mode === 'popular' ? popular : undefined} entries={entries} onLog={onLog} onComplete={onComplete}>
             {mode === 'popular' ? <CategoryPicker value={category} options={discoverSections} onChange={setCategory} label={popularTitle + ' categories'} /> : null}
             {mode === 'popular' && category === 'Books' && <BookTypeFilter value={bookType} onChange={setBookType} />}
             {mode === 'release' ? <ReleaseDatePicker value={period} onChange={setPeriod} /> : null}

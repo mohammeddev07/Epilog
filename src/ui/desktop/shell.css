@@ -1,0 +1,46 @@
+/* Desktop shell: a floating top bar. Hidden at 56em and below, where the mobile header and dock take over. */
+.top-bar { display: none; }
+
+@media (width > 56em) {
+  /* Keyboard focus never lands under the sticky bar. */
+  html { scroll-padding-block-start: calc(var(--size-topbar) + var(--space-4)); }
+  .main-content { width: min(100%, var(--page-max)); }
+
+  .top-bar {
+    position: sticky; top: 0; z-index: var(--z-dock);
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-4);
+    width: min(100%, var(--page-max)); min-height: var(--size-topbar); margin-inline: auto;
+    padding: var(--space-3) var(--page-gutter);
+  }
+  /* The pill is a layer behind the content, so its inset can differ from the page gutter. */
+  .top-bar::before {
+    content: ''; position: absolute; z-index: var(--z-below);
+    inset: var(--space-3) calc(var(--page-gutter) - var(--space-3));
+    border-radius: var(--radius-full); background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 8%), 0 6px 20px rgb(0 0 0 / 6%);
+    transition: background-color var(--motion-fast) var(--motion-ease);
+  }
+  .top-bar .wordmark { justify-self: start; min-height: var(--size-control); margin-inline-start: var(--space-3); font-size: var(--text-brand-mobile); }
+  .top-bar nav { display: flex; gap: var(--space-1); }
+  .top-bar .nav-link { padding: var(--space-2) var(--space-5); border-radius: var(--radius-full); white-space: nowrap; }
+  .top-bar .nav-link.active, .top-bar .icon-button[aria-current='page'] { color: var(--on-selected); }
+  .top-bar .selection-indicator { background: var(--selected); }
+  .top-bar-actions { display: flex; justify-self: end; align-items: center; gap: var(--space-1); }
+  .top-bar .icon-button { background: transparent; }
+
+  .app-shell[data-popular-view] .main-content { min-height: calc(100dvh - var(--size-topbar)); }
+  /* ---- Shared by several screens ---- */
+  /* Category tabs become filter chips; the sliding underline becomes the chip's fill. */
+  .category-picker { gap: var(--space-2); box-shadow: none; }
+  .category-picker button { padding-inline: var(--space-4); border-radius: var(--radius-full); background: var(--surface-container); }
+  .category-picker button[aria-pressed='true'] { color: var(--on-selected); }
+  .category-indicator { inset: 0; block-size: auto; background: var(--selected); }
+  .button-secondary { background: var(--selected); color: var(--on-selected); }
+  .status-label { border-radius: var(--radius-sm); }
+
+  .update-banner { inset-inline-start: var(--space-4); }
+}
+@media (width > 56em) and (hover: hover) {
+  .top-bar .icon-button:not([aria-current='page']):hover, .top-bar .nav-link:not(.active):hover { background: var(--hover); }
+  .category-picker button:not([aria-pressed='true']):hover { background: var(--surface-high); }
+  .button-secondary:hover { background: color-mix(in srgb, var(--on-selected) 10%, var(--selected)); }
+}

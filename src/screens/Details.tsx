@@ -13,6 +13,9 @@ import type { SavePreference } from '../ui/PopularActions'
 import { RatingSheet } from '../ui/RatingSheet'
 import { iconSize } from '../ui/tokens'
 
+// Past this many characters the desktop heading steps down a size.
+const longTitle = 48
+
 interface Props {
   media: Media
   entry?: LibraryEntry
@@ -71,7 +74,7 @@ export function Details({ media, entry, back, triggerId, onLog, onEpisode, onPre
         <Poster media={media} sharedId={triggerId} eager />
         <div className="detail-copy">
           <p className="title-kicker">{formatLabel(media)}{media.year ? ` · ${media.year}` : ''}</p>
-          <h1 tabIndex={-1}>{media.title}</h1>
+          <h1 tabIndex={-1} data-long={media.title.length > longTitle || undefined}>{media.title}</h1>
           {media.description ? <p>{media.description}</p> : null}
           {media.genres.length ? <ul className="genres" aria-label="Genres">{media.genres.map((genre) => <li key={genre}>{genre}</li>)}</ul> : null}
           {entry && (entry.status || progressText(entry) !== 'Saved') ? (

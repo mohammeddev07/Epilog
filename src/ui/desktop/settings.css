@@ -1,0 +1,95 @@
+/* Desktop Settings, Privacy, Compare and Welcome, plus the shared dialogs, toasts and empty states. */
+@media (width > 56em) {
+  /* ---- Settings: two short cards side by side, then full-width ones ---- */
+  .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); max-width: 64rem; margin-inline: auto; }
+  .settings > * { grid-column: 1 / -1; }
+  .settings > :is([aria-labelledby='appearance-heading'], [aria-labelledby='library-preferences']) { grid-column: auto; }
+  .settings > .page-intro { margin-bottom: var(--space-2); }
+  .settings-group { align-content: start; padding: var(--space-6) var(--space-8) var(--space-8); border: 0; border-radius: var(--radius-xl); background: var(--surface-low); }
+  .settings-group h2 { font-size: var(--text-title); }
+  .settings-group > p { max-width: 68ch; }
+  .settings-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .settings-row h2 + p { margin-top: var(--space-1); }
+  /* The control sits on the same line as its neighbour's. */
+  .settings > [aria-labelledby='library-preferences'] { align-content: space-between; }
+  .settings-group .field { font-size: var(--text-sm); }
+  .settings-group .field .control { margin-top: var(--space-2); font-size: var(--text-md); padding-inline: var(--space-4); }
+  .segmented { background: var(--surface-high); }
+  .segmented label { flex: 1; min-height: var(--size-control); }
+  .segmented label:has(:checked) { color: var(--on-selected); }
+  .segmented .selection-indicator { background: var(--selected); box-shadow: none; }
+  :is(.settings, .sheet) .button-danger { background: transparent; }
+
+  .settings .sign-in, .settings .google-button { justify-items: start; justify-content: start; }
+
+  .import-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The dark theme's lowest surfaces are equal, so a nested card steps up there and down in light. */
+  .import-source, .import-source:first-child { grid-template-rows: auto auto 1fr auto; padding: var(--space-5) var(--space-6) var(--space-6); border: 0; border-radius: var(--radius-lg); background: light-dark(var(--surface), var(--surface-high)); }
+  .import-source-header h3 { font-size: var(--text-md); }
+  .import-format-badge { border: 0; background: var(--surface-container); font-family: inherit; }
+  .import-summary { border: 0; background: var(--selected); color: var(--on-selected); }
+  .settings .backup-preview { padding: var(--space-6); border: 0; border-radius: var(--radius-lg); background: light-dark(var(--surface), var(--surface-high)); }
+
+  /* Reading matter in two columns: privacy and install beside the credits. */
+  .settings-credits { display: block; columns: 2; column-gap: var(--space-10); }
+  .settings-credits h2 { column-span: all; margin-bottom: var(--space-4); }
+  .settings-credits h3 { margin: 0 0 var(--space-1); break-after: avoid; }
+  .settings-credits .provider-logo { margin-block: var(--space-1) var(--space-3); }
+  .settings-credits p { margin-bottom: var(--space-3); }
+  .settings-credits p + h3 { margin-top: var(--space-5); }
+  .settings-credits h3:last-of-type { margin-top: 0; break-before: column; }
+
+  /* ---- Privacy: headings beside their text ---- */
+  .privacy { gap: var(--space-4); max-width: 64rem; margin-inline: auto; }
+  .privacy .page-intro { margin-bottom: var(--space-2); }
+  .privacy .page-intro p { max-width: 64ch; margin-top: var(--space-3); font-size: var(--text-md); }
+  .privacy section { grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: 0 var(--space-8); padding: var(--space-8); border-radius: var(--radius-xl); background: var(--surface-low); }
+  .privacy section > * { grid-column: 2; }
+  .privacy section > h2 { grid-column: 1; grid-row: 1 / span 4; font-size: var(--text-title); }
+  .privacy li { line-height: var(--leading-normal); }
+  .privacy section > :not(h2) ~ * { margin-top: var(--space-3); }
+
+  /* ---- Compare: the match score is the featured surface ---- */
+  .compare-match { gap: var(--space-3); padding: var(--space-8) var(--space-10); border-radius: var(--radius-xl); background: var(--accent-container); color: var(--on-accent-container); }
+  .compare-match:has(.compare-figure) { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2) var(--space-16); }
+  .compare-match > .compare-figure { grid-row: span 2; }
+  .compare-match:has(.badge-row) > .compare-figure + .muted { align-self: end; }
+  .compare-match:not(:has(.badge-row)) > .compare-figure { grid-row: auto; }
+  .compare-match :is(.muted, .compare-figure, .compare-figure strong) { color: inherit; }
+  .compare-figure { font-size: var(--text-title); font-weight: var(--weight-medium); }
+  .compare-match .badge-row { margin-bottom: 0; }
+  .compare-match .badge[data-earned] { background: var(--surface); }
+
+  /* ---- Welcome ---- */
+  .welcome { min-height: calc(100dvh - 2 * var(--space-4)); margin: var(--space-4); border-radius: var(--radius-xl); background: var(--surface-low); }
+  .welcome-actions { margin-top: var(--space-3); }
+
+  /* ---- Dialogs ---- */
+  .sheet { width: min(calc(100% - var(--space-8)), 34rem); border: 0; border-radius: var(--radius-xl); background: var(--surface-container); }
+  .sheet-body { gap: var(--space-5); padding: var(--space-6) var(--space-8) var(--space-8); }
+  .sheet-header { margin-inline-end: calc(-1 * var(--space-3)); }
+  .sheet-header h2 { font-size: var(--text-h2); }
+  .sheet-header .icon-button { background: transparent; }
+  /* Room for the focus ring below the label. */
+  .sheet .field :is(input, .control) { margin-top: var(--space-2); }
+  .sheet-actions .button { padding-inline: var(--space-6); }
+  .sheet .status-options label { border-color: transparent; background: var(--surface-high); }
+  .sheet .status-options label:has(:checked) { background: var(--selected); color: var(--on-selected); box-shadow: inset 0 0 0 var(--border-width-thick) var(--accent); }
+  .sheet .date-preset { border-color: transparent; padding-inline: var(--space-4); background: var(--surface-high); color: var(--text); }
+  .sheet .date-preset[aria-pressed='true'] { background: var(--selected); color: var(--on-selected); }
+  .sheet .badge[data-earned] { background: var(--surface-high); }
+  .rating-options { justify-content: space-between; }
+  .rating-options .icon-button { inline-size: var(--size-control-lg); block-size: var(--size-control-lg); background: var(--surface-high); }
+  .rating-options .icon-button[aria-pressed='true'] { border-color: transparent; background: var(--selected); color: var(--on-selected); }
+
+  /* ---- Toasts and empty states ---- */
+  .save-announcement { inset-inline: var(--space-6); bottom: var(--space-6); }
+  .save-announcement > span { padding-inline: var(--space-5); border-radius: var(--radius-full); }
+  .toast-action { min-block-size: var(--size-control); padding-inline: var(--space-4); margin-inline-end: calc(-1 * var(--space-4)); border-color: transparent; }
+  .empty-state { border: 0; border-radius: var(--radius-xl); background: var(--surface-low); }
+}
+@media (width > 56em) and (hover: hover) {
+  :is(.settings, .sheet) .button-danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+  .sheet-header .icon-button:hover, .sheet .status-options label:not(:has(:checked)):hover, .sheet .date-preset:not([aria-pressed='true']):hover { background: var(--edge); }
+  .rating-options .icon-button:not([aria-pressed='true']):hover { background: var(--edge); }
+}

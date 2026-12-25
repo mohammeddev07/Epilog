@@ -1,9 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { Media } from '../domain/media'
 
-/** Up to three stacked covers that spread apart when their row is hovered, focused or pressed. */
-export function PosterFan({ items, fallback }: { items: readonly Media[]; fallback: ReactNode }) {
-  const covers = items.filter(({ poster }) => poster).slice(0, 3)
+/** A few stacked covers that spread apart when their row is hovered, focused or pressed. */
+export function PosterFan({ items, fallback, max = 3 }: { items: readonly Media[]; fallback: ReactNode; max?: number }) {
+  const covers = items.filter(({ poster }) => poster).slice(0, max)
   return (
     <span className="poster-fan" aria-hidden="true" data-count={covers.length}>
       {covers.length ? covers.map((media, index) => (

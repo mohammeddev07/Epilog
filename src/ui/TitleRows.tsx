@@ -34,7 +34,7 @@ export function TitleRows({ entries, label, list, onTrack, onReorder }: Props) {
   }
 
   return (
-    <Reorder.Group as="ul" axis="y" values={ids} onReorder={(next) => onReorder?.(next)} className="title-rows" aria-label={label}>
+    <Reorder.Group as="ul" axis="y" values={ids} onReorder={(next) => onReorder?.(next)} className="title-rows" data-list={list} aria-label={label}>
       <AnimatePresence initial={false}>
         {entries.map((entry, index) => (
           <TitleRow key={entry.media.id} entry={entry} list={list} onTrack={onTrack} position={index} count={entries.length}
