@@ -65,10 +65,10 @@ function readTheme(): Theme {
 }
 
 const navigation = [
-  { to: '/', label: 'Dashboard', Icon: HouseIcon, mobile: true },
-  { to: '/library', label: 'Library', Icon: BooksIcon, mobile: true },
-  { to: '/search', label: 'Search', Icon: MagnifyingGlassIcon, mobile: false },
-  { to: '/settings', label: 'Settings', Icon: GearSixIcon, mobile: false },
+  { to: '/', label: 'Dashboard', Icon: HouseIcon },
+  { to: '/library', label: 'Library', Icon: BooksIcon },
+  { to: '/search', label: 'Search', Icon: MagnifyingGlassIcon },
+  { to: '/settings', label: 'Settings', Icon: GearSixIcon },
 ] as const
 
 const noEntries = new Map<string, LibraryEntry>()
@@ -319,11 +319,6 @@ function Application() {
           <Link to="/" className="wordmark"><LogoMark size={iconSize.xl} /> Epilog</Link>
           <div>
             <ThemeToggle theme={theme} onTheme={changeTheme} />
-            {navigation.filter(({ mobile }) => !mobile).map(({ to, label, Icon }) => (
-              <NavLink key={to} to={to} className="icon-button header-link" aria-label={label}>
-                {({ isActive }) => <>{isActive && <SelectionIndicator id="header-selection" />}<Icon size={iconSize.sm} aria-hidden="true" /></>}
-              </NavLink>
-            ))}
           </div>
         </header>
         <main id="main-content" className="main-content" tabIndex={-1} ref={main}>
@@ -375,9 +370,17 @@ function Application() {
           </LayoutGroup>
         </main>
         <nav className="mobile-nav" aria-label="Primary">
-          {navigation.filter(({ mobile }) => mobile).map(({ to, label, Icon }) => (
+          {navigation.map(({ to, label, Icon }) => (
             <NavLink key={to} to={to} end className={linkProps}>
-              {({ isActive }) => <>{isActive && <SelectionIndicator id="dock-selection" />}<Icon size={iconSize.lg} aria-hidden="true" /> {label}</>}
+              {({ isActive }) => (
+                <>
+                  <span className="nav-icon">
+                    {isActive && <SelectionIndicator id="dock-selection" />}
+                    <Icon size={iconSize.lg} weight={!isActive ? 'regular' : to === '/search' ? 'bold' : 'fill'} aria-hidden="true" />
+                  </span>
+                  <span className="nav-label">{label}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>

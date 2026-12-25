@@ -1,0 +1,296 @@
+/* Mobile & tablet Library, section views, and Stats (56em and below). */
+@media (width <= 56em) {
+  /* ---- Library Home: poster-led bento grid ---- */
+  .library-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    border: 0;
+    margin-bottom: var(--space-8);
+  }
+  .library-list > li {
+    min-width: 0;
+  }
+  .library-list > li:first-child,
+  .library-list > li:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .library-row {
+    position: relative;
+    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    block-size: 100%;
+    min-block-size: 11.5rem;
+    padding: var(--space-4);
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--surface-container);
+  }
+  .library-row:focus-visible {
+    border-radius: var(--radius-xl);
+  }
+  .library-row-text {
+    grid-area: 1 / 1;
+    gap: 0.125rem;
+  }
+  .library-row-title {
+    font-size: var(--text-md);
+    line-height: var(--leading-snug);
+  }
+  .library-row-meta {
+    font-size: var(--text-xs);
+    line-height: var(--leading-snug);
+  }
+  .library-row-count {
+    grid-area: 1 / 2;
+    font-size: var(--text-title);
+    line-height: var(--leading-snug);
+  }
+  .library-row:not(.library-row-stats) > svg:last-child {
+    display: none;
+  }
+
+  /* Lead Movies card gets more room for its poster fan */
+  .library-list > li:first-child > .library-row {
+    min-block-size: 13rem;
+    padding: var(--space-5);
+  }
+  .library-list > li:first-child :is(.library-row-title, .library-row-count) {
+    font-size: var(--text-h2);
+  }
+  .library-list > li:first-child .library-row-meta {
+    font-size: var(--text-sm);
+  }
+
+  /* Fanned covers rising from the bottom edge of each card */
+  .library-row .poster-fan {
+    --fan-width: 4.5rem;
+    --fan-step: 2.1rem;
+    --fan-turn: 7deg;
+    grid-area: 2 / 1 / auto / -1;
+    place-self: stretch;
+    place-items: end center;
+    inline-size: auto;
+    block-size: 100%;
+    margin-block-end: calc(-1 * var(--space-4));
+  }
+  .library-row .poster-fan img {
+    inline-size: var(--fan-width);
+    block-size: auto;
+    aspect-ratio: 2 / 3;
+    border-radius: var(--radius-xs);
+    box-shadow: 0 0 0 var(--border-width-thick) var(--surface-container);
+    transform: translateX(calc(var(--card) * var(--fan-step))) rotate(calc(var(--card) * var(--fan-turn)));
+  }
+  :is(.library-row:focus-visible, .library-row:active) .poster-fan img {
+    transform: translate(calc(var(--card) * var(--fan-step) * 1.1), calc(-1 * var(--space-1))) rotate(calc(var(--card) * var(--fan-turn) * 1.25));
+  }
+  .library-list > li:first-child .poster-fan {
+    --fan-width: 6.25rem;
+    --fan-step: 3.75rem;
+    --fan-turn: 6deg;
+    margin-block-end: calc(-1 * var(--space-5));
+  }
+  .library-list > li:first-child .poster-fan img {
+    border-radius: var(--radius-sm);
+  }
+
+  /* Empty category cards step down to a quieter surface and compact height */
+  .library-row:has(.poster-fan[data-count='0']):not(.library-row-stats) {
+    min-block-size: 8.5rem;
+    background: var(--surface-low);
+  }
+  .library-list > li:first-child > .library-row:has(.poster-fan[data-count='0']) {
+    min-block-size: 8.5rem;
+    padding: var(--space-4);
+  }
+  .library-row .poster-fan[data-count='0'] {
+    place-items: end start;
+    margin-block-end: 0;
+  }
+  .library-row .poster-fan[data-count='0'] svg {
+    inline-size: var(--space-8);
+    block-size: auto;
+  }
+
+  /* Stats accent banner */
+  .library-row-stats {
+    grid-template: auto / auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-4);
+    min-block-size: 5rem;
+    padding: var(--space-4) var(--space-5);
+    background: var(--accent-container);
+    color: var(--on-accent-container);
+  }
+  .library-row-stats :is(.library-row-meta, svg, .poster-fan) {
+    color: inherit;
+  }
+  .library-row-stats .poster-fan {
+    grid-area: 1 / 1;
+    place-items: center;
+    inline-size: var(--size-control);
+    block-size: var(--size-control);
+    margin: 0;
+  }
+  .library-row-stats .library-row-text {
+    grid-area: 1 / 2;
+  }
+  .library-row-stats > svg:last-child {
+    grid-area: 1 / 3;
+  }
+
+  /* ---- Library Section (/library?category=...) ---- */
+  .section-header {
+    margin-bottom: var(--space-5);
+  }
+  .section-stats {
+    min-block-size: var(--size-control);
+    color: var(--accent);
+  }
+  .expanding-search-field {
+    border-color: transparent;
+    background: var(--surface-container);
+  }
+  .filter-button[aria-label$='active'] {
+    background: var(--selected);
+    color: var(--on-selected);
+  }
+
+  /* M3 segmented status tiles */
+  .status-tiles {
+    gap: var(--space-1);
+    border: 0;
+  }
+  .status-tiles > * {
+    min-block-size: 4.75rem;
+    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: var(--surface-container);
+    transition: background-color var(--motion-fast) var(--motion-ease), border-radius var(--motion-base) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+  }
+  .status-tiles > :first-child {
+    padding-inline-start: var(--space-3);
+    border-start-start-radius: var(--radius-lg);
+    border-end-start-radius: var(--radius-lg);
+  }
+  .status-tiles > :last-child {
+    border-start-end-radius: var(--radius-lg);
+    border-end-end-radius: var(--radius-lg);
+  }
+  .status-tiles :is(strong, dd) {
+    font-size: clamp(1.375rem, 6vw, 1.875rem);
+  }
+  .status-tiles button::after {
+    content: none;
+  }
+  .status-tiles button[aria-pressed='true'] {
+    border-radius: var(--radius-lg);
+    background: var(--selected);
+    color: var(--on-selected);
+  }
+  .status-tiles button[aria-pressed='true'] strong {
+    color: inherit;
+  }
+  .status-tiles + .category-picker {
+    margin-top: var(--space-3);
+  }
+
+  .saved-titles {
+    margin-top: var(--space-6);
+  }
+  .active-filters {
+    margin-bottom: var(--space-4);
+  }
+  .filter-chip {
+    border-color: transparent;
+    background: var(--selected);
+    color: var(--on-selected);
+  }
+
+  /* Swipeable / reorderable rows become rounded tonal cards */
+  .title-rows {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .title-row-clip {
+    border: 0;
+    border-radius: var(--radius-lg);
+  }
+  .title-row-card {
+    gap: var(--space-2);
+    padding-inline: var(--space-3) var(--space-2);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container);
+  }
+  .title-row-card:has(.drag-handle) {
+    padding-inline-start: var(--space-1);
+  }
+  .title-row-link {
+    padding-block: var(--space-3);
+  }
+  .title-row-link .poster-art {
+    background: var(--surface-high);
+  }
+  .drag-handle {
+    inline-size: var(--size-control);
+  }
+  .title-row[data-lifted] .title-row-card {
+    border-radius: var(--radius-lg);
+    background: var(--surface-high);
+  }
+
+  /* ---- Library Stats ---- */
+  .status-tiles + .figures {
+    margin-top: var(--space-4);
+  }
+  .figures {
+    gap: var(--space-3);
+    border: 0;
+    background: transparent;
+  }
+  .figures > div {
+    flex: 1 1 9rem;
+    align-items: start;
+    justify-content: end;
+    gap: var(--space-1);
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-lg);
+    background: var(--surface-low);
+    text-align: start;
+  }
+  :is(.months, .bars, .reading-stats) {
+    padding: var(--space-5);
+    border-radius: var(--radius-xl);
+    background: var(--surface-low);
+  }
+  .months,
+  .reading-stats,
+  .bars-grid {
+    margin-top: var(--space-4);
+  }
+  .bars-grid {
+    gap: var(--space-4);
+  }
+  .bars-track {
+    border-radius: var(--radius-full);
+    background: var(--surface-high);
+  }
+  .bars-fill {
+    border-radius: var(--radius-full);
+  }
+  .reading-stats .figures > div {
+    background: var(--surface-container);
+  }
+}
+
+@media (width <= 56em) and (prefers-reduced-motion: reduce) {
+  .library-row:is(:focus-visible, :active) .poster-fan img {
+    transform: translateX(calc(var(--card) * var(--fan-step))) rotate(calc(var(--card) * var(--fan-turn)));
+  }
+}

@@ -36,11 +36,12 @@ test('shows the lead and titles in progress together, without scrolling', async 
   await expect(page.getByRole('list', { name: 'In progress' }).getByRole('link')).toBeInViewport({ ratio: 1 })
 })
 
-test('leaves the phone layout without the panel or arrows', async ({ page }) => {
+test('leaves the phone layout without shelf arrows while showing the featured title', async ({ page }) => {
   await page.setViewportSize({ width: 896, height: 900 })
   await page.goto('/')
   await expect(page.getByRole('list', { name: 'Popular This Week' }).getByRole('link').first()).toBeVisible()
-  await expect(page.locator('.featured-title, .shelf-arrows')).toHaveCount(0)
+  await expect(page.locator('.featured-title')).toHaveCount(1)
+  await expect(page.locator('.shelf-arrows')).toHaveCount(0)
 })
 
 test.describe('with a full catalog feed', () => {

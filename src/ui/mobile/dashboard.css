@@ -1,0 +1,161 @@
+/* Mobile & tablet Dashboard (56em and below). */
+@media (width <= 56em) {
+  .main-content:has(.page:not([hidden]) .dashboard-intro) {
+    padding-top: var(--space-2);
+  }
+  .dashboard-intro {
+    margin-bottom: var(--space-4);
+  }
+  .dashboard-intro h1 {
+    font-size: clamp(1.875rem, 8vw, 2.5rem);
+    letter-spacing: var(--tracking-display);
+  }
+  .dashboard-intro p {
+    margin-top: var(--space-1);
+    font-size: var(--text-sm);
+  }
+
+  /* ---- Compact Featured Title hero card ---- */
+  .featured-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(6.25rem, 27vw, 10rem);
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+    border-radius: var(--radius-xl);
+    background: var(--accent-container);
+    color: var(--on-accent-container);
+    overflow: clip;
+  }
+  .featured-title[data-loading] {
+    min-block-size: 11.5rem;
+    background: var(--surface-container);
+    animation: poster-loading var(--motion-slow) ease-in-out alternate infinite;
+  }
+  .featured-copy {
+    min-inline-size: 0;
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+  }
+  .featured-copy :is(h2, .featured-description) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .featured-copy h2 {
+    -webkit-line-clamp: 2;
+    font-size: clamp(1.25rem, 5.5vw, 1.75rem);
+    line-height: var(--leading-tight);
+    letter-spacing: var(--tracking-heading);
+  }
+  .featured-meta {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+  .featured-description {
+    -webkit-line-clamp: 2;
+    font-size: var(--text-sm);
+    margin-top: var(--space-1);
+  }
+  .featured-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+  .featured-title .button-primary {
+    padding-inline: var(--space-5);
+  }
+  .featured-browse {
+    padding-inline: var(--space-3);
+    background: transparent;
+    color: inherit;
+    font-size: var(--text-sm);
+  }
+  .featured-title :focus-visible {
+    outline-color: var(--on-accent-container);
+  }
+  .featured-art .poster-art {
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--on-accent-container) 12%, var(--accent-container));
+    box-shadow: var(--shadow-md);
+  }
+  .featured-art .poster-placeholder {
+    align-items: center;
+    justify-content: center;
+    color: inherit;
+  }
+  .featured-art .poster-placeholder-title {
+    display: none;
+  }
+
+  /* ---- Empty-library search prompt ---- */
+  .search-prompt {
+    margin-top: var(--space-5);
+    min-height: var(--size-control-lg);
+    padding: var(--space-3) var(--space-5);
+    border: 0;
+    border-radius: var(--radius-full);
+    background: var(--surface-container);
+    font-size: var(--text-sm);
+  }
+
+  /* ---- Shelves & tonal progress cards ---- */
+  .dashboard-intro ~ .shelf .shelf-heading {
+    margin-bottom: var(--space-3);
+  }
+  .dashboard-intro ~ .shelf .shelf-heading > .text-action {
+    color: var(--accent);
+    padding-inline: var(--space-2);
+    margin-inline-end: calc(-1 * var(--space-2));
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+  .discover-heading + .category-picker {
+    width: 100%;
+    margin-bottom: var(--space-4);
+  }
+  .browse-shelf .field {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .browse-shelf .field .control {
+    border-color: transparent;
+    border-radius: var(--radius-full);
+    padding-inline: var(--space-4);
+    border-inline-end-width: var(--space-3);
+    background-color: var(--surface-container);
+    color: var(--text);
+    font-weight: var(--weight-medium);
+  }
+  .dashboard-intro ~ .shelf .progress-card {
+    gap: var(--space-3);
+    block-size: 100%;
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--surface-container);
+  }
+  .dashboard-intro ~ .shelf .progress-card .poster-art {
+    inline-size: 3.5rem;
+    border-radius: var(--radius-xs);
+  }
+  .dashboard-intro ~ .shelf .progress-card strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    line-height: var(--leading-snug);
+    font-weight: var(--weight-semibold);
+  }
+}
+
+@media (width <= 38em) {
+  .featured-description,
+  .featured-browse {
+    display: none;
+  }
+  .featured-title {
+    padding: var(--space-4);
+  }
+}

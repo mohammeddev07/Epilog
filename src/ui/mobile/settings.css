@@ -1,0 +1,115 @@
+/* Mobile & tablet Settings, Privacy, Compare and Welcome (56em and below). */
+@media (width <= 56em) {
+  .settings {
+    display: grid;
+    gap: var(--space-4);
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+  .settings > .page-intro {
+    margin-bottom: var(--space-1);
+  }
+  .settings-group {
+    padding: var(--space-5);
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--surface-low);
+    gap: var(--space-3);
+  }
+  .settings-group h2 {
+    font-size: var(--text-title);
+  }
+  .settings-group .field {
+    font-size: var(--text-sm);
+  }
+  .settings-group .field .control {
+    margin-top: var(--space-2);
+    border-color: transparent;
+    border-radius: var(--radius-md);
+    background: light-dark(var(--surface), var(--surface-high));
+    padding-inline: var(--space-4);
+    font-size: var(--text-md);
+  }
+
+  .segmented {
+    background: var(--surface-high);
+    padding: var(--space-1);
+  }
+  .segmented label {
+    flex: 1;
+    min-height: var(--size-control);
+  }
+  .segmented label:has(:checked) {
+    color: var(--on-selected);
+    font-weight: var(--weight-semibold);
+  }
+  .segmented .selection-indicator {
+    background: var(--selected);
+    box-shadow: none;
+  }
+
+  :is(.settings, .sheet) .button-danger {
+    background: transparent;
+  }
+
+  .import-source,
+  .import-source:first-child {
+    padding: var(--space-4);
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: light-dark(var(--surface), var(--surface-high));
+  }
+  .import-source-header h3 {
+    font-size: var(--text-md);
+  }
+  .import-format-badge {
+    border: 0;
+    background: var(--surface-container);
+    font-family: inherit;
+  }
+  .import-summary {
+    border: 0;
+    background: var(--selected);
+    color: var(--on-selected);
+  }
+  .settings .backup-preview {
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: light-dark(var(--surface), var(--surface-high));
+  }
+
+  /* ---- Privacy ---- */
+  .privacy {
+    gap: var(--space-4);
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+  .privacy section {
+    padding: var(--space-5);
+    border-radius: var(--radius-xl);
+    background: var(--surface-low);
+  }
+
+  /* ---- Compare ---- */
+  .compare-match {
+    gap: var(--space-3);
+    padding: var(--space-6);
+    border-radius: var(--radius-xl);
+    background: var(--accent-container);
+    color: var(--on-accent-container);
+  }
+  .compare-match :is(.muted, .compare-figure, .compare-figure strong) {
+    color: inherit;
+  }
+  .compare-match .badge[data-earned] {
+    background: var(--surface);
+  }
+
+  /* ---- Welcome ---- */
+  .welcome {
+    min-height: calc(100dvh - 2 * var(--space-3));
+    margin: var(--space-3);
+    border-radius: var(--radius-xl);
+    background: var(--surface-low);
+  }
+}
