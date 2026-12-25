@@ -1,0 +1,66 @@
+/* Desktop quick-jump. Everything here sits inside the desktop media query. */
+@media (width > 56em) {
+  .quick-jump-button {
+    display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: var(--size-control); margin-inline-end: var(--space-1);
+    padding-inline: var(--space-4) var(--space-3); border: 0; border-radius: var(--radius-full); white-space: nowrap;
+    background: var(--surface-container); color: var(--text); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium); cursor: pointer;
+    transition: background-color var(--motion-fast) var(--motion-ease);
+  }
+  .quick-jump-button svg { flex: none; }
+  .quick-jump-button kbd {
+    padding: var(--space-1) var(--space-2); border-radius: var(--radius-full); background: var(--surface);
+    color: var(--muted); font: inherit; font-size: var(--text-2xs); line-height: var(--leading-snug);
+  }
+
+  .quick-jump {
+    width: min(calc(100% - var(--space-16)), 40rem); max-height: none; margin: 12dvh auto auto; padding: 0; border: 0;
+    border-radius: var(--radius-xl); overflow: hidden; color: var(--text); background: var(--surface-low); box-shadow: var(--shadow-lift);
+    transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
+  }
+  .quick-jump::backdrop { background: var(--backdrop); transition: background-color var(--motion-fast) var(--motion-ease); }
+  @starting-style {
+    .quick-jump[open] { opacity: 0; transform: translateY(calc(-1 * var(--space-2))); }
+    .quick-jump[open]::backdrop { background: transparent; }
+  }
+
+  .quick-jump-body { display: grid; grid-template-rows: auto minmax(0, 1fr); max-block-size: 72dvh; }
+  .quick-jump-field {
+    display: flex; align-items: center; gap: var(--space-3); min-block-size: var(--size-control-lg); margin: var(--space-3) var(--space-3) var(--space-1);
+    padding-inline: var(--space-5) var(--space-1); border-radius: var(--radius-full); background: var(--surface-high); color: var(--muted);
+  }
+  .quick-jump-field:has(input:focus-visible) { box-shadow: inset 0 0 0 var(--border-width-thick) var(--focus); }
+  .quick-jump-field > svg { flex: none; }
+  .quick-jump-field input { flex: 1; min-width: 0; min-block-size: var(--size-control); padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; }
+  .quick-jump-field input::placeholder { color: var(--muted); opacity: 1; }
+  .quick-jump-field .icon-button { flex: none; background: transparent; color: var(--muted); }
+
+  .quick-jump-list { padding: 0 var(--space-3) var(--space-3); overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: var(--space-3); }
+  .quick-jump-group { padding: var(--space-3) var(--space-4) var(--space-1); color: var(--muted); font-size: var(--text-xs); font-weight: var(--weight-medium); }
+  .quick-jump-option {
+    display: flex; align-items: center; gap: var(--space-4); min-block-size: var(--size-control); padding: var(--space-1) var(--space-4);
+    border-radius: var(--radius-md); cursor: pointer; user-select: none;
+  }
+  .quick-jump-option[aria-selected='true'] { background: var(--selected); color: var(--on-selected); }
+  .quick-jump-icon { display: grid; flex: none; place-items: center; inline-size: var(--space-9); color: var(--muted); }
+  .quick-jump-option .poster-art { flex: none; inline-size: var(--space-9); border-radius: var(--radius-xs); }
+  .quick-jump-option[aria-selected='true'] :is(.quick-jump-icon, .quick-jump-meta) { color: inherit; }
+  .quick-jump-title { flex: 1; min-width: 0; overflow: hidden; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+  .quick-jump-meta { flex: none; color: var(--muted); font-size: var(--text-sm); }
+  .quick-jump-empty { display: grid; justify-items: center; gap: var(--space-4); padding: var(--space-8) var(--space-6) var(--space-10); text-align: center; overflow-wrap: anywhere; }
+  .quick-jump-empty .button { background: var(--surface-high); }
+  .quick-jump-empty p { color: var(--muted); }
+}
+/* The bar gets tight just above the breakpoint, so the pill folds to its icon. */
+@media (width > 56em) and (width <= 70em) {
+  .quick-jump-button { justify-content: center; inline-size: var(--size-control); margin: 0; padding: 0; background: transparent; }
+  .quick-jump-button kbd { display: none; }
+  /* Out of sight only: the text is the button's name. */
+  .quick-jump-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (width > 56em) and (hover: hover) {
+  .quick-jump-button:hover { background: var(--surface-high); }
+}
+/* Windows high contrast drops backgrounds, so the active option needs an outline. */
+@media (width > 56em) and (forced-colors: active) {
+  .quick-jump-option[aria-selected='true'] { outline: var(--border-width-thick) solid Highlight; outline-offset: calc(-1 * var(--border-width-thick)); }
+}

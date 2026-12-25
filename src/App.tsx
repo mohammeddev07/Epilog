@@ -36,6 +36,7 @@ import type { InkPoint } from './ui/ink'
 import { ThemeToggle } from './ui/ThemeToggle'
 import { ToastStack, toastLimit } from './ui/ToastStack'
 import type { Toast } from './ui/ToastStack'
+import { TopBar } from './ui/TopBar'
 import { iconSize } from './ui/tokens'
 
 const InstallStatus = lazy(() => import('./ui/InstallStatus'))
@@ -313,17 +314,7 @@ function Application() {
     <MotionConfig reducedMotion={animate ? 'never' : 'always'}>
       <div className="app-shell" data-motion={animate ? 'full' : 'reduced'} data-popular-view={path === '/popular' && !detailId || undefined}>
         <a href="#main-content" className="skip-link">Skip to content</a>
-        <aside className="sidebar">
-          <Link to="/" className="wordmark"><LogoMark size={iconSize.display} /> Epilog</Link>
-          <nav aria-label="Primary">
-            {navigation.map(({ to, label, Icon }) => (
-              <NavLink key={to} to={to} end className={linkProps}>
-                {({ isActive }) => <>{isActive && <SelectionIndicator id="sidebar-selection" />}<Icon size={iconSize.lg} aria-hidden="true" /> {label}</>}
-              </NavLink>
-            ))}
-          </nav>
-          <ThemeToggle theme={theme} onTheme={changeTheme} />
-        </aside>
+        <TopBar logo={<LogoMark size={iconSize.display} />} themeToggle={<ThemeToggle theme={theme} onTheme={changeTheme} />} entries={entries} />
         <header className="mobile-header">
           <Link to="/" className="wordmark"><LogoMark size={iconSize.xl} /> Epilog</Link>
           <div>

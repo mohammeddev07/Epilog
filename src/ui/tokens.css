@@ -17,7 +17,7 @@
  *
  * Breakpoints (CSS custom properties can't be used in @media; keep these in sync by hand)
  *   --bp-wide    75em  (1200px)  poster grid switches from 6 fixed columns to auto-fill
- *   --bp-tablet  56em  (896px)   sidebar → mobile header + bottom nav
+ *   --bp-tablet  56em  (896px)   top bar → mobile header + bottom nav; desktop theme in ./desktop/
  *   --bp-phone   38em  (608px)   single-column detail, bottom-sheet dialogs
  *
  * Motion durations and easing live in ./motion.ts (JS animations need them as numbers) and reach
@@ -142,7 +142,6 @@
   --size-poster-min: 4.375rem;
   --size-poster-mark: 1.65rem;
   --size-checkbox: 1rem;
-  --size-sidebar: 13.25rem;
   --size-dock: 4.5rem;        /* mobile bottom nav + gap; fixed UI sits above it */
 
   /* ---- Shape ---- */

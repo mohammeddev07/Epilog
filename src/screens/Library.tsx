@@ -25,6 +25,7 @@ import { StatusTiles } from '../ui/StatusTiles'
 import { TitleRows } from '../ui/TitleRows'
 import type { Track } from '../ui/TitleRows'
 import { iconSize } from '../ui/tokens'
+import { useDesktop } from '../ui/useDesktop'
 import { useModal } from '../ui/useModal'
 import { LibraryStats, formatHours } from './LibraryStats'
 
@@ -79,6 +80,7 @@ function ArtworkNote({ progress }: { progress?: ArtworkProgress }) {
 function LibraryHome({ entries, artwork }: { entries: ReadonlyMap<string, LibraryEntry>; artwork?: ArtworkProgress }) {
   const [sharing, setSharing] = useState(false)
   const shareButton = useRef<HTMLButtonElement>(null)
+  const desktop = useDesktop()
   const all = [...entries.values()].sort(sorts.recent.compare)
   const stats = libraryStats(all)
   const hours = stats.watchMinutes + stats.playMinutes
@@ -96,13 +98,14 @@ function LibraryHome({ entries, artwork }: { entries: ReadonlyMap<string, Librar
       <ArtworkNote progress={artwork} />
       <nav aria-label="Library sections">
         <ul className="library-list">
-          {rows.map(({ section, label, Icon, verb }) => {
+          {rows.map(({ section, label, Icon, verb }, index) => {
             const saved = all.filter((entry) => inCategory(entry.media, section))
             const counts = statusCounts(saved)
             return (
               <li key={section}>
                 <Link className="library-row" to={`/library?category=${encodeURIComponent(section)}`}>
-                  <PosterFan items={saved.map(({ media }) => media)} fallback={<Icon size={iconSize.lg} />} />
+                  {/* On desktop the first section is the lead card, with room for more covers. */}
+                  <PosterFan items={saved.map(({ media }) => media)} fallback={<Icon size={iconSize.lg} />} max={desktop && index === 0 ? 5 : 3} />
                   <span className="library-row-text">
                     <span className="library-row-title">{label}</span>
                     <span className="library-row-meta">{[
@@ -118,7 +121,7 @@ function LibraryHome({ entries, artwork }: { entries: ReadonlyMap<string, Librar
             )
           })}
           <li>
-            <Link className="library-row" to="/library?view=stats">
+            <Link className="library-row library-row-stats" to="/library?view=stats">
               <PosterFan items={[]} fallback={<ChartBarHorizontalIcon size={iconSize.lg} />} />
               <span className="library-row-text">
                 <span className="library-row-title">Stats</span>
@@ -130,7 +133,7 @@ function LibraryHome({ entries, artwork }: { entries: ReadonlyMap<string, Librar
         </ul>
       </nav>
       {!entries.size ? (
-        <div className="empty-state">
+        <div className="empty-state library-empty">
           <BooksIcon size={iconSize.display} weight="light" aria-hidden="true" />
           <h2>Your library is empty</h2>
           <p>Log a title, or import your Letterboxd or MyAnimeList history from Settings.</p>
@@ -156,6 +159,7 @@ function LibraryTitles({ entries, category, defaultStatus, highlightId, artwork,
   const filterButton = useRef<HTMLButtonElement>(null)
   const filterDialog = useModal(filtering, filterButton, 'select')
   const animate = useMotionEnabled()
+  const desktop = useDesktop()
   // Defaults (all statuses, genres and years; recent activity) count as no filter.
   const row = rows.find(({ section }) => section === category)
   const label = row?.label ?? category
@@ -168,6 +172,7 @@ function LibraryTitles({ entries, category, defaultStatus, highlightId, artwork,
     sort !== defaultSort ? { id: 'sort', label: `Sort: ${sorts[sort].label}`, clear: () => setSort(defaultSort) } : null,
   ].filter((item) => item !== null)
   const active = activeFilters.length
+  const filterLabel = active ? `Filter, ${active} active` : 'Filter'
   const allEntries = [...entries.values()].filter(({ media }) => inCategory(media, category))
   const kinds = scopes[category]?.filter(({ matches }) => allEntries.some(matches)) ?? []
   const kind = kinds.length > 1 ? kinds.find((item) => item.label === scope) : undefined
@@ -241,18 +246,20 @@ function LibraryTitles({ entries, category, defaultStatus, highlightId, artwork,
             <ExpandingSearch label="Search library" placeholder={`Search ${label.toLowerCase()}`} value={query} open={searching} onOpen={setSearching} onChange={setQuery} />
             <button
               type="button" className="icon-button filter-button" ref={filterButton} onClick={() => setFiltering(true)}
-              aria-label={active ? `Filter, ${active} active` : 'Filter'} title="Filter and sort"
+              aria-label={filterLabel} title="Filter and sort"
             >
               <FunnelSimpleIcon size={iconSize.md} aria-hidden="true" />
+              {/* Desktop spells the count out in the button; phones get a badge. */}
+              {desktop ? <span>{filterLabel}</span> : null}
               <AnimatePresence initial={false}>
-                {active > 0 && <motion.span key={active} className="filter-count" aria-hidden="true" variants={crossfade}
+                {active > 0 && !desktop && <motion.span key={active} className="filter-count" aria-hidden="true" variants={crossfade}
                   initial={animate ? 'hidden' : false} animate="visible">{active}</motion.span>}
               </AnimatePresence>
             </button>
           </div>
         </div>
       </header>
-      <dialog ref={filterDialog} className="sheet" aria-labelledby="filter-heading" onCancel={(event) => { event.preventDefault(); setFiltering(false) }}>
+      <dialog ref={filterDialog} className="sheet filter-sheet" aria-labelledby="filter-heading" onCancel={(event) => { event.preventDefault(); setFiltering(false) }}>
         <div className="sheet-body">
           <SheetHeader id="filter-heading" title="Filter and sort" closeLabel="Close filters" onClose={() => setFiltering(false)} />
           {category === 'Books' && <BookTypeFilter value={bookType} onChange={setBookType} />}

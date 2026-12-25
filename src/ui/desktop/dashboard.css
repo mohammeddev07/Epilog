@@ -1,0 +1,59 @@
+/* Desktop dashboard. Everything here sits inside the desktop media query. */
+@media (width > 56em) {
+  /* The featured title leads the page, so the page's own heading stays quiet beside its hint. */
+  .dashboard-intro { flex-wrap: nowrap; min-block-size: var(--size-control); margin-bottom: var(--space-4); }
+  .dashboard-intro > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); }
+  .dashboard-intro h1 { font-size: var(--text-title); letter-spacing: var(--tracking-tight); }
+  .dashboard-intro p { margin: 0; }
+  .dashboard-intro .search-prompt { flex: 0 1 27rem; min-block-size: var(--size-control); margin: 0; padding: var(--space-2) var(--space-5); border: 0; border-radius: var(--radius-full); background: var(--surface-container); font-size: var(--text-sm); }
+
+  /* ---- Featured title ---- */
+  /* Tall enough for a two-line title and a three-line description, so the skeleton and every title share one size. */
+  .featured-title {
+    --featured-art: clamp(17rem, 26vw, 24rem);
+    position: relative; overflow: clip; display: grid; align-items: center;
+    min-block-size: min(15rem + 13.5vw, 27rem); padding: clamp(var(--space-8), 3.4vw, var(--space-12));
+    padding-inline-end: calc(var(--featured-art) + 2 * clamp(var(--space-8), 5vw, var(--space-16)));
+    border-radius: var(--radius-xl); background: var(--accent-container); color: var(--on-accent-container);
+  }
+  .featured-title[data-loading] { background: var(--surface-container); animation: poster-loading var(--motion-slow) ease-in-out alternate infinite; }
+  .featured-copy { min-inline-size: 0; }
+  .featured-copy :is(h2, .featured-description) { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+  .featured-copy h2 { -webkit-line-clamp: 2; font-size: var(--text-display); line-height: var(--leading-snug); letter-spacing: var(--tracking-display); }
+  .featured-meta { margin-top: var(--space-1); font-weight: var(--weight-medium); }
+  .featured-description { -webkit-line-clamp: 3; max-inline-size: 34rem; margin-top: var(--space-3); }
+  .featured-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-6); }
+  .featured-title .button-primary { padding-inline: var(--space-6); }
+  .featured-title :focus-visible { outline-color: var(--on-accent-container); }
+  /* The poster stands in the panel and runs off its lower edge. Out of flow, so it never sets the panel's height. */
+  .featured-art { position: absolute; inset-block-start: clamp(var(--space-8), 3.4vw, var(--space-12)); inset-inline-end: clamp(var(--space-8), 5vw, var(--space-16)); inline-size: var(--featured-art); }
+  .featured-art .poster-art { border-radius: var(--radius-lg); background: color-mix(in srgb, var(--on-accent-container) 12%, var(--accent-container)); box-shadow: var(--shadow-lift); }
+  /* Without art the panel already spells out the title, so the tile carries only a large format mark. */
+  .featured-art .poster-placeholder { align-items: center; padding-block-start: 18%; color: inherit; }
+  .featured-art .poster-placeholder svg { inline-size: 55%; }
+  .featured-art .poster-placeholder-title { display: none; }
+
+  /* ---- Shelves ---- */
+  .dashboard-intro ~ .shelf .shelf-heading { gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+  .dashboard-intro ~ .shelf .shelf-heading > .text-action { margin-inline-start: auto; padding-inline: var(--space-3); color: var(--accent); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+  .dashboard-intro ~ .shelf .shelf-heading > .text-action:last-child { margin-inline-end: calc(-1 * var(--space-3)); }
+  .shelf-arrows { display: flex; gap: var(--space-2); }
+  .browse-shelf:has(.shelf-arrows) .poster-grid { scrollbar-width: none; }
+  .shelf-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); margin-bottom: var(--space-4); }
+  .browse-shelf :is(.release-date-picker, .book-type-filter) { margin: 0; }
+  .browse-shelf .shelf-heading .release-date-picker { margin-inline-start: var(--space-4); }
+  .browse-shelf .field { display: flex; flex: none; align-items: center; gap: var(--space-2); max-inline-size: none; color: var(--muted); font-size: var(--text-sm); }
+  .browse-shelf .field .control { inline-size: auto; margin: 0; border-color: transparent; border-inline-end-width: var(--space-3); border-radius: var(--radius-control); padding-inline: var(--space-4) 0; background-color: var(--surface-container); color: var(--text); font-weight: var(--weight-medium); }
+
+  /* ---- Titles under way and recently logged: never more than three, so three equal columns always fit ---- */
+  .dashboard-intro ~ .shelf .progress-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; overflow: visible; gap: var(--space-4); }
+  .dashboard-intro ~ .shelf .progress-card { gap: var(--space-4); block-size: 100%; padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface-container); }
+  .dashboard-intro ~ .shelf .progress-card .poster-art { inline-size: 4rem; border-radius: var(--radius-sm); }
+  .dashboard-intro ~ .shelf .progress-card strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: var(--leading-snug); font-weight: var(--weight-semibold); }
+}
+@media (width > 56em) and (hover: hover) {
+  .dashboard-intro ~ .shelf .progress-card:hover, .dashboard-intro .search-prompt:hover { background: var(--surface-high); }
+  .featured-browse:hover { background: color-mix(in srgb, var(--on-accent-container) 10%, transparent); }
+  .dashboard-intro ~ .shelf .shelf-heading > .text-action:hover { background: var(--hover); }
+  .shelf-arrows .icon-button[aria-disabled='true']:hover { background: var(--hover); }
+}
