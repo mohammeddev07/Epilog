@@ -1,0 +1,48 @@
+/* Mobile & tablet Search (56em and below). */
+@media (width <= 56em) {
+  .search-intro {
+    margin-bottom: var(--space-4);
+  }
+  .main-search {
+    max-width: none;
+    min-height: var(--size-control-lg);
+    padding-inline: var(--space-5) var(--space-2);
+    gap: var(--space-3);
+    border-color: transparent;
+    background: var(--surface-container);
+    font-size: var(--text-md);
+    transition: background-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
+  }
+  .main-search > svg {
+    color: var(--accent);
+  }
+  .main-search:focus-within {
+    border-color: transparent;
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+  }
+
+  .search-filters {
+    gap: var(--space-3);
+    margin-block: var(--space-4) var(--space-2);
+  }
+  .search-filters .field {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+  .search-filters .field .control {
+    border-color: transparent;
+    border-radius: var(--radius-full);
+    padding-inline: var(--space-4);
+    border-inline-end-width: var(--space-3);
+    background: var(--surface-container);
+    color: var(--text);
+    font-weight: var(--weight-medium);
+  }
+  .search-empty {
+    margin-top: var(--space-6);
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--surface-low);
+  }
+}
