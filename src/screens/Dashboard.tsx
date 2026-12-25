@@ -53,7 +53,7 @@ export function Dashboard({ entries, onLog, onComplete }: {
         </div>
         {desktop ? searchPrompt : null}
       </header>
-      {desktop ? <FeaturedTitle feed={popular} query={popularQuery} /> : null}
+      <FeaturedTitle feed={popular} query={popularQuery} />
 
       {inProgress.length ? (
         <section className="shelf progress-row" aria-labelledby="continue-heading">

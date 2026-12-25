@@ -1,0 +1,54 @@
+/* Mobile & tablet Popular carousel (56em and below). */
+@media (width <= 56em) {
+  .popular-stage,
+  .popular-shade,
+  .popular-cover > .poster-art {
+    border-radius: var(--radius-lg);
+  }
+  .popular-step {
+    background: var(--selected);
+    color: var(--on-selected);
+  }
+  .popular-step:disabled {
+    opacity: 1;
+    background: var(--surface-container);
+    color: var(--control-edge);
+  }
+
+  /* Tonal thumb dock for quick actions */
+  .popular-actions,
+  .popular-skeleton-actions {
+    width: min(100%, 28rem);
+    padding-top: var(--space-3);
+  }
+  .popular-action-bar {
+    gap: var(--space-1);
+    padding: var(--space-2);
+    border-radius: var(--radius-xl);
+    background: var(--surface-container);
+  }
+  .popular-action {
+    min-height: var(--size-control-lg);
+    padding: var(--space-2) var(--space-1);
+    border-radius: var(--radius-lg);
+    color: var(--text);
+    font-weight: var(--weight-semibold);
+  }
+  .popular-action[aria-pressed='true'],
+  .popular-action[data-active] {
+    background: var(--selected);
+    color: var(--on-selected);
+  }
+  .popular-watch-action:not([data-active]) {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .popular-actions > .form-error {
+    border-radius: var(--radius-md);
+    text-align: center;
+    box-shadow: var(--shadow-md);
+  }
+  .skeleton-pill {
+    border-radius: var(--radius-lg);
+  }
+}

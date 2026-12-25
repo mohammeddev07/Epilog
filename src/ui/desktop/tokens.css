@@ -1,41 +1,9 @@
 /*
- * Desktop theme: Material 3 tonal roles over the shared tokens (../tokens.css), from one teal seed.
- * Phones and tablets (56em and below) keep the black and white values.
- * Teal stays clear of the state hues: --progress is blue, --success green, --danger red.
+ * Desktop layout tokens over the shared Material 3 teal tokens in ../tokens.css.
+ * Color and shape roles live once in ../tokens.css so phone and desktop stay in sync.
  */
 @media (width > 56em) {
   :root {
-    /* ---- Tonal surfaces, lowest to highest ---- */
-    --bg: light-dark(#f8faf9, #0e1513);
-    --surface: light-dark(#ffffff, #161d1b);
-    --surface-low: light-dark(#eff5f2, #161d1b);
-    --surface-container: light-dark(#e9efec, #1a211f);
-    --surface-high: light-dark(#e3eae7, #252b29);
-    --surface-subtle: var(--surface-low);
-    --hover: var(--surface-container);
-
-    /* ---- Text and outlines ---- */
-    --text: light-dark(#161d1b, #dde4e1);
-    --muted: light-dark(#3f4946, #bec9c5);
-    --line: light-dark(#dde4e1, #252b29);
-    --edge: light-dark(#d2dbd7, #303634);
-    --control-edge: light-dark(#6f7976, #899390);
-
-    /* ---- Color roles ---- */
-    --accent: light-dark(#006a60, #82d5c8);                /* the one primary action in a view */
-    --on-accent: light-dark(#ffffff, #003731);
-    --selected: light-dark(#cce8e2, #334b47);              /* chosen tab, chip or destination */
-    --on-selected: light-dark(#05201c, #cce8e2);
-    --accent-soft: var(--selected);
-    --accent-container: light-dark(#bfe9e1, #005048);      /* one featured surface per screen */
-    --on-accent-container: light-dark(#00201c, #9ef2e4);
-    --chart: light-dark(#006a60, #82d5c8);
-
-    /* ---- Shape and layout ---- */
-    --radius-sm: 0.75rem;
-    --radius-md: 1rem;
-    --radius-lg: 1.25rem;
-    --radius-xl: 1.75rem;
     --size-topbar: 5.5rem;
     --page-max: 90rem;
     --page-gutter: clamp(var(--space-6), 3.5vw, var(--space-12));
