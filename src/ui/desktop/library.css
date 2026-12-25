@@ -1,0 +1,168 @@
+/* Desktop library. Everything here sits inside the desktop media query. */
+@media (width > 56em) {
+  /* ---- Home: one lead card, four smaller ones beside it, and a stats band ---- */
+  .library-list { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(2, 17rem); gap: var(--space-4); border: 0; }
+  .library-list > li { grid-column: span 3; min-width: 0; }
+  .library-list > li:first-child { grid-column: span 6; grid-row: span 2; }
+  .library-list > li:last-child { grid-column: 1 / -1; }
+  .library-list > li > .library-row { block-size: 100%; }
+
+  .library-row {
+    position: relative; overflow: hidden;
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); align-items: start; gap: var(--space-4);
+    padding: var(--space-6); border: 0; border-radius: var(--radius-xl); background: var(--surface-container);
+  }
+  .library-row:focus-visible { border-radius: var(--radius-xl); }
+  .library-row-text { grid-area: 1 / 1; }
+  .library-row-title { font-size: var(--text-title); line-height: var(--leading-snug); }
+  .library-row-count { grid-area: 1 / 2; font-size: var(--text-title); line-height: var(--leading-snug); }
+  .library-row:not(.library-row-stats) > svg:last-child { display: none; }
+  li:first-child > .library-row { padding: var(--space-8); }
+  li:first-child :is(.library-row-title, .library-row-count) { font-size: var(--text-display-sm); letter-spacing: var(--tracking-heading); }
+  li:first-child .library-row-meta { font-size: var(--text-md); }
+
+  /* Covers stand on the card's bottom edge, which crops them. */
+  .library-row .poster-fan { --fan-width: 8rem; --fan-step: 3.5rem; --fan-turn: 5deg; grid-area: 2 / 1 / auto / -1; place-self: stretch; place-items: start center; inline-size: auto; block-size: 100%; }
+  .library-row .poster-fan img {
+    inline-size: var(--fan-width); block-size: auto; aspect-ratio: 2 / 3; border-radius: var(--radius-sm);
+    box-shadow: 0 0 0 var(--border-width-thick) var(--surface-container);
+    transform: translateX(calc(var(--card) * var(--fan-step))) rotate(calc(var(--card) * var(--fan-turn)));
+  }
+  :is(.library-row:focus-visible, .library-row:active) .poster-fan img { transform: translate(calc(var(--card) * var(--fan-step) * 1.12), calc(-1 * var(--space-2))) rotate(calc(var(--card) * var(--fan-turn) * 1.3)); }
+  li:first-child .poster-fan { --fan-width: clamp(12.5rem, 19vw, 17rem); --fan-step: clamp(2.75rem, 5.5vw, 5rem); --fan-turn: 3deg; place-items: end center; }
+  li:first-child .poster-fan img { margin-block-end: calc(-1 * var(--space-8)); border-radius: var(--radius-md); }
+
+  /* Nothing to show yet: a quieter surface and the section's own icon. */
+  .library-row:has(.poster-fan[data-count='0']):not(.library-row-stats) { background: var(--surface-low); }
+  .library-row .poster-fan[data-count='0'] { place-items: end start; }
+  .library-row .poster-fan[data-count='0'] svg { inline-size: var(--space-12); block-size: auto; }
+
+  /* With no covers to lead with, Movies steps back to the size of the others. */
+  .library-list:has(> li:first-child .poster-fan[data-count='0']) > li:not(:last-child) { grid-column: span 4; grid-row: auto; }
+  .library-list:has(> li:first-child .poster-fan[data-count='0']) > li:nth-child(-n + 2) { grid-column: span 6; }
+  .library-list:has(> li:first-child .poster-fan[data-count='0']) li:first-child > .library-row { padding: var(--space-6); }
+  .library-list:has(> li:first-child .poster-fan[data-count='0']) li:first-child :is(.library-row-title, .library-row-count) { font-size: var(--text-title); }
+  .library-list:has(> li:first-child .poster-fan[data-count='0']) li:first-child .library-row-meta { font-size: var(--text-sm); }
+  .library-list:not(:has(img)) { grid-template-rows: repeat(2, 11rem); }
+
+  .library-row-stats { grid-template: auto / auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-5); padding: var(--space-5) var(--space-6); background: var(--accent-container); color: var(--on-accent-container); }
+  .library-row-stats :is(.library-row-meta, svg, .poster-fan) { color: inherit; }
+  .library-row-stats .library-row-text { grid-area: 1 / 2; }
+  .library-row-stats > svg:last-child { grid-area: 1 / 3; color: inherit; }
+  .library-row-stats .poster-fan { grid-area: 1 / 1; place-items: center; inline-size: var(--size-control-lg); block-size: var(--size-control-lg); }
+
+  .library-empty, .saved-titles > .empty-state { min-height: 20rem; border: 0; border-radius: var(--radius-xl); background: var(--surface-low); }
+  .library-empty .button-secondary, .saved-titles > .empty-state .button-secondary { color: var(--on-selected); background: var(--selected); }
+
+  /* ---- Section page ---- */
+  .section-header { margin-bottom: var(--space-6); }
+  .section-bar { align-items: end; }
+  .section-title h1 { font-size: var(--text-display); }
+  .section-title p { margin-top: var(--space-2); font-size: var(--text-md); }
+  .section-stats { min-block-size: var(--size-control); color: var(--accent); }
+  /* The field is open beside the title, so the title stays. */
+  .section-bar[data-searching] .section-title { transform: none; opacity: 1; }
+  .section-actions { align-items: center; }
+  .expanding-search { position: relative; justify-items: start; inline-size: clamp(16rem, 28vw, 24rem); }
+  .expanding-search[data-open] .expanding-search-field { position: static; inline-size: 100%; border-color: transparent; background: var(--surface-container); transition: background-color var(--motion-fast) var(--motion-ease); }
+  .expanding-search-field input { padding-inline: var(--size-control) var(--space-4); }
+  .expanding-search[data-open] > .icon-button { visibility: visible; z-index: var(--z-flight); background: transparent; color: var(--muted); }
+  .filter-button { inline-size: auto; padding-inline: var(--space-4) var(--space-5); background: var(--surface-container); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+  .filter-button[aria-label$='active'] { background: var(--selected); color: var(--on-selected); }
+
+  /* Four segments of one control; the chosen one rounds off and takes the selected color. */
+  .status-tiles { gap: var(--space-1); border: 0; }
+  .status-tiles > * { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: var(--space-1) var(--space-3); min-block-size: 5.5rem; padding: var(--space-4) var(--space-6); border: 0; border-radius: var(--radius-xs); background: var(--surface-container); transition: background-color var(--motion-fast) var(--motion-ease), border-radius var(--motion-base) var(--motion-ease), color var(--motion-fast) var(--motion-ease); }
+  .status-tiles > :first-child { padding-inline-start: var(--space-6); border-start-start-radius: var(--radius-xl); border-end-start-radius: var(--radius-xl); }
+  .status-tiles > :last-child { border-start-end-radius: var(--radius-xl); border-end-end-radius: var(--radius-xl); }
+  .status-tiles :is(strong, dd) { font-size: var(--text-display-sm); }
+  .status-tiles :is(button > span, dt) { font-size: var(--text-sm); }
+  .status-tiles button::after { content: none; }
+  .status-tiles button[aria-pressed='true'] { border-radius: var(--radius-xl); background: var(--selected); color: var(--on-selected); }
+  .status-tiles button[aria-pressed='true'] strong { color: inherit; }
+  .status-tiles + .category-picker { margin-top: var(--space-4); }
+
+  .saved-titles { margin-top: var(--space-10); }
+  .status-group .shelf-heading { margin-bottom: var(--space-3); }
+  .saved-titles .poster-grid { --poster-columns: 6; --poster-gap: var(--space-5); row-gap: var(--space-8); }
+  .active-filters { margin-bottom: var(--space-6); }
+  .filter-chip { border-color: transparent; background: var(--selected); color: var(--on-selected); }
+
+  /* Rows become cards. The card itself stays opaque: swipe actions hide behind it. */
+  .title-rows { display: grid; gap: var(--space-3); }
+  .title-rows[data-list='In progress'] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
+  /* Dragging needs a single column, so it keeps a readable width instead of filling the page. */
+  .title-rows[data-list='Watchlist'] { max-inline-size: 52rem; gap: var(--space-2); }
+  .title-row { min-width: 0; }
+  .title-row-clip { border: 0; border-radius: var(--radius-lg); }
+  .title-row-card { gap: var(--space-2); padding-inline-end: var(--space-3); border-radius: var(--radius-lg); background: var(--surface-container); }
+  .title-row-card:has(.drag-handle) { padding-inline-start: var(--space-2); }
+  .title-row-link { gap: var(--space-4); padding: var(--space-3); }
+  .title-row-link:focus-visible { border-radius: var(--radius-lg); }
+  .title-row-link .poster-art { inline-size: 3.25rem; background: var(--surface-high); }
+  .title-row-text { gap: var(--space-1); font-size: var(--text-sm); }
+  .title-rows[data-list='In progress'] .title-row-link .poster-art { inline-size: 5.5rem; border-radius: var(--radius-sm); }
+  .drag-handle { inline-size: var(--size-control); }
+  .title-row[data-lifted] .title-row-card { border-radius: var(--radius-lg); background: var(--surface-high); }
+
+  .filter-sheet { width: min(calc(100% - var(--space-8)), 36rem); border: 0; border-radius: var(--radius-xl); }
+  .filter-sheet .sheet-body { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-4); padding: var(--space-6); }
+  .filter-sheet .sheet-body > :not(.field) { grid-column: 1 / -1; }
+  .filter-sheet .field { margin: 0; max-width: none; font-size: var(--text-sm); }
+  .filter-sheet .control { min-height: var(--size-control-lg); margin-top: var(--space-2); font-size: var(--text-md); }
+
+  /* ---- Stats ---- */
+  .stats-intro .back-link { margin-bottom: var(--space-1); }
+  .stats-intro h1 { font-size: var(--text-display); }
+  .stats-intro p { margin-top: var(--space-2); font-size: var(--text-md); }
+  .category-picker + .status-tiles { margin-top: var(--space-6); }
+  .status-tiles + .figures { margin-top: var(--space-4); }
+  /* Columns by how many figures there are, so no row is left with a single stretched card. */
+  .figures { --figure-columns: 4; gap: var(--space-4); border: 0; background: transparent; }
+  .figures:has(> :last-child:is(:nth-child(3n), :nth-child(5))) { --figure-columns: 3; }
+  .figures > div { flex-basis: calc((100% - var(--space-4) * (var(--figure-columns) - 1)) / var(--figure-columns) - 1px); align-items: start; justify-content: end; gap: var(--space-2); min-block-size: 9rem; padding: var(--space-6); border-radius: var(--radius-lg); background: var(--surface-low); text-align: start; }
+  .figures dd { line-height: var(--leading-tight); }
+  :is(.months, .bars, .reading-stats) { padding: var(--space-6); border-radius: var(--radius-xl); background: var(--surface-low); }
+  .months, .reading-stats, .bars-grid { margin-top: var(--space-4); }
+  :is(.months, .bars) h2, .reading-stats > h2 { margin-bottom: var(--space-5); font-size: var(--text-title); }
+  .months ol { max-inline-size: none; gap: var(--space-2); }
+  .months li { grid-template-rows: 1.5rem 11rem auto; }
+  .months-column { max-inline-size: var(--space-16); }
+  .months-column[data-empty] { border-radius: var(--radius-full); }
+  .months-label { padding-top: var(--space-2); }
+  .bars-grid { gap: var(--space-4); }
+  .bars-grid:empty { display: none; }
+  .bars-track { border-radius: var(--radius-full); background: var(--surface-high); }
+  .bars-fill { border-radius: var(--radius-full); }
+  .reading-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-8); }
+  .reading-stats > h2 { grid-column: 1 / -1; }
+  .reading-stats .figures { --figure-columns: 2; margin: 0; }
+  .reading-stats .figures > div { background: var(--surface-container); }
+  .reading-stats table { margin: 0; }
+  .reading-stats tr:last-child > * { border-bottom: 0; }
+  .reading-stats caption { padding-inline: var(--space-2); }
+  .stats-note { margin-top: var(--space-4); }
+}
+
+/* Narrow desktop windows: shorter cards and a tighter fan, so the covers still fill them. */
+@media (56em < width <= 75em) {
+  .library-list { grid-template-rows: repeat(2, 14.5rem); }
+  .library-row .poster-fan { --fan-width: 6.5rem; --fan-step: 2.5rem; }
+  .bars li { grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr) minmax(var(--space-6), auto); }
+}
+
+@media (width > 56em) and (hover: hover) {
+  .library-row:hover { background: var(--surface-high); }
+  .library-row:hover .poster-fan img { transform: translate(calc(var(--card) * var(--fan-step) * 1.12), calc(-1 * var(--space-2))) rotate(calc(var(--card) * var(--fan-turn) * 1.3)); }
+  .library-row:has(.poster-fan[data-count='0']):not(.library-row-stats):hover { background: var(--surface-container); }
+  .library-row-stats:hover { background: color-mix(in srgb, var(--on-accent-container) 8%, var(--accent-container)); }
+  .filter-button:hover, .expanding-search-field:hover, .status-tiles button:not([aria-pressed='true']):hover { background: var(--surface-high); }
+  .expanding-search > .icon-button:hover { background: transparent; color: var(--text); }
+  .filter-chip:hover { background: var(--surface-high); color: var(--text); }
+  .title-row-card:hover { background: var(--surface-high); }
+  .library-empty .button-secondary:hover, .saved-titles > .empty-state .button-secondary:hover { background: var(--surface-high); color: var(--text); }
+}
+
+@media (width > 56em) and (prefers-reduced-motion: reduce) {
+  .library-row:is(:hover, :focus-visible, :active) .poster-fan img { transform: translateX(calc(var(--card) * var(--fan-step))) rotate(calc(var(--card) * var(--fan-turn))); }
+}

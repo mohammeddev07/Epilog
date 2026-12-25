@@ -103,7 +103,7 @@ export function LibraryStats({ entries: all, category }: { entries: readonly Lib
 
   return (
     <>
-      <header className="page-intro">
+      <header className="page-intro stats-intro">
         <div>
           <Link className="text-action back-link" to={category ? `/library?category=${encodeURIComponent(category)}` : '/library'}><ArrowLeftIcon size={iconSize.sm} aria-hidden="true" /> {category ?? 'Library'}</Link>
           <h1 tabIndex={-1} aria-label={title}><DecodeText key={title} text={title} /></h1>
@@ -164,7 +164,7 @@ export function LibraryStats({ entries: all, category }: { entries: readonly Lib
           </div>
         </>
       ) : (
-        <div className="empty-state">
+        <div className="empty-state library-empty">
           <h2>{category ? `No ${category === 'TV Shows' ? 'TV shows' : category.toLowerCase()} yet` : 'No stats yet'}</h2>
           <p>Your stats appear as you log what you watch and play.</p>
           <Link className="button button-secondary" to="/search">Find a title</Link>

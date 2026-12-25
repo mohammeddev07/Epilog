@@ -52,7 +52,7 @@ export function Search({ entries, onLog, onComplete }: {
 
   return (
     <>
-      <header className="page-intro">
+      <header className="page-intro search-intro">
         <div><h1 tabIndex={-1}>Search</h1><p>Find a movie, TV show, anime, game, or book to log.</p></div>
       </header>
       <SearchField id="catalog-search" className="main-search" label="Search catalog" placeholder="Search titles" value={query} maxLength={queryLimit} onChange={(value) => {
@@ -80,7 +80,7 @@ export function Search({ entries, onLog, onComplete }: {
       ) : null}
       <CatalogFeedback key={query} ready={[tmdb, igdb, books].some((provider) => provider.status === 'ready') && !loading && !error} messages={messages} retry={connected && error ? () => setRetry((value) => value + 1) : undefined} loading={loading} />
       {!loading && !found ? (
-        <motion.div className="empty-state" variants={crossfade} initial={animate ? 'hidden' : false} animate="visible">
+        <motion.div className="empty-state search-empty" variants={crossfade} initial={animate ? 'hidden' : false} animate="visible">
           <h2>{active ? (connected && !error ? 'No results found' : 'No available matches') : 'Find your next title'}</h2>
           <p>{active ? (connected ? 'Try a different title or release year.' : 'Saved titles are searchable offline.') : 'Try typing a title.'}</p>
         </motion.div>

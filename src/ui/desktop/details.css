@@ -1,0 +1,65 @@
+/* Desktop details: a product page. The artwork stays in view on the left while the title, actions and tracking scroll. */
+@media (width > 56em) {
+  /* The last row takes any height the artwork has left over, so short pages keep their sections together at the top. */
+  .title-detail {
+    --art-width: min(26rem, 32vw, calc((100dvh - var(--size-topbar) - var(--space-12)) * 2 / 3));
+    display: grid; grid-template-columns: max(14rem, var(--art-width)) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: clamp(var(--space-8), 5vw, 5rem); align-items: start;
+  }
+  .title-detail > .back-link { grid-column: 1 / -1; justify-self: start; margin-bottom: var(--space-4); }
+  /* The header's two halves join the page grid, which lets the artwork stick beside the sections too. */
+  .detail-header { display: contents; }
+  .detail-header > .poster-art { position: sticky; top: calc(var(--size-topbar) + var(--space-4)); grid-column: 1; grid-row: 2 / -1; max-width: none; border-radius: var(--radius-lg); }
+  /* Without artwork the tile becomes a typeset cover: icon on top, title at the foot. */
+  .detail-header > .poster-art:has(.poster-placeholder) { background: var(--selected); box-shadow: none; }
+  .detail-header .poster-placeholder { justify-content: space-between; color: var(--on-selected); }
+  .detail-header .poster-placeholder-title { color: inherit; font-size: clamp(var(--text-title), 10cqi, var(--text-display-sm)); }
+  .detail-copy, .title-detail > .detail-section { grid-column: 2; }
+  .detail-copy { grid-row: 2; gap: var(--space-5); padding-block: var(--space-4) var(--space-6); }
+  .title-kicker { font-size: var(--text-md); }
+  .title-detail h1 { max-width: 22ch; }
+  .title-detail h1[data-long] { max-width: 32ch; font-size: var(--text-h1); }
+  .detail-copy > p { max-width: 60ch; }
+  .detail-copy > p:not(.title-kicker, .form-error) { font-size: var(--text-lead); }
+  .detail-copy > .form-error { color: var(--danger); }
+  .genres li { padding: var(--space-2) var(--space-4); border: 0; background: var(--surface-container); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+
+  /* The status follows the actions, so its first appearance never moves the button just pressed. */
+  .detail-status, .detail-copy > .form-error { order: 1; }
+  .detail-status .status-label { padding: var(--space-2) var(--space-3); background: var(--selected); color: var(--on-selected); font-size: var(--text-sm); }
+  .detail-actions { gap: clamp(var(--space-2), 1vw, var(--space-3)); width: 100%; margin-top: var(--space-3); }
+  .detail-actions .button { min-block-size: var(--size-control-lg); padding-inline: clamp(var(--space-4), 1.7vw, var(--space-6)); font-size: var(--text-md); }
+  .detail-toggle { background: var(--surface-high); }
+  .detail-toggle[aria-pressed='true'], .detail-toggle[data-active] { border-color: transparent; background: var(--selected); color: var(--on-selected); box-shadow: inset 0 0 0 var(--border-width-thick) var(--accent); }
+
+  /* ---- Tracking cards ---- */
+  .detail-section { max-width: none; margin-top: var(--space-4); padding: var(--space-6) var(--space-8); border-radius: var(--radius-xl); background: var(--surface-low); }
+  .detail-section > h2 { margin-bottom: var(--space-3); }
+  .remove-entry { margin-top: var(--space-2); padding: 0; border: 0; background: none; }
+
+  /* Season, progress and the season action share one line; everything else takes the full card. */
+  .detail-section[aria-labelledby='episodes-heading'] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+  .detail-section[aria-labelledby='episodes-heading'] > * { flex: 1 0 100%; min-width: 0; margin: 0; }
+  .detail-section[aria-labelledby='episodes-heading'] > :is(.episode-season, .season-action) { flex: none; }
+  .detail-section[aria-labelledby='episodes-heading'] > .season-progress { flex: 1 1 12rem; max-width: none; gap: var(--space-2); }
+  .season-progress-track { height: var(--space-2); background: var(--surface-high); }
+  .next-episode-card { padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6); border: 0; border-radius: var(--radius-lg); background: var(--accent-container); color: var(--on-accent-container); }
+  .next-episode-title { font-size: var(--text-md); }
+  .episode-season select { padding-inline: var(--space-4); }
+  .episode-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: var(--space-1) var(--space-6); margin-inline: calc(-1 * var(--space-3)); }
+  .detail-section[aria-labelledby='episodes-heading'] > .episode-list { flex-basis: calc(100% + 2 * var(--space-3)); margin-inline: calc(-1 * var(--space-3)); }
+  .episode-row { flex-wrap: nowrap; padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-sm); min-height: var(--size-control-lg); }
+  .episode-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .episode-row .check-field { flex: none; flex-wrap: nowrap; padding-inline: var(--space-3); font-size: var(--text-sm); }
+  .episode-row:has(:checked) .check-field { background: var(--selected); color: var(--on-selected); }
+  .episode-row:focus-within { background: var(--surface-container); }
+  .manual-episode { padding: 0; }
+  .manual-episode-form { max-width: 34rem; }
+
+  .history-list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .history-list li { padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-full); background: var(--surface-high); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+}
+@media (width > 56em) and (hover: hover) {
+  .detail-toggle:not([aria-pressed='true'], [data-active]):hover { background: var(--edge); }
+  .episode-row:hover { background: var(--surface-container); }
+}

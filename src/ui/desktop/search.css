@@ -1,0 +1,31 @@
+/* Desktop search. Everything here sits inside the desktop media query. */
+@media (width > 56em) {
+  .search-intro { justify-content: center; margin-block: var(--space-6); text-align: center; }
+  .search-intro p { margin-top: var(--space-2); font-size: var(--text-md); }
+
+  .main-search {
+    max-width: 46rem; min-height: var(--space-16); margin-inline: auto; padding-inline: var(--space-6) var(--space-3); gap: var(--space-4);
+    border-color: transparent; background: var(--surface-container); font-size: var(--text-lead);
+    transition: background-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
+  }
+  .main-search input { font: inherit; }
+  .main-search > svg { flex: none; color: var(--accent); }
+  .main-search:focus-within { border-color: transparent; background: var(--surface); box-shadow: var(--shadow-md); }
+
+  .search-filters { align-items: center; justify-content: center; gap: var(--space-3) var(--space-5); margin-block: var(--space-5) 0; }
+  .search-filters .field { display: flex; align-items: center; gap: var(--space-3); max-width: none; color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+  .search-filters .field .control {
+    width: auto; margin: 0; padding-inline: var(--space-4); border-color: transparent; border-radius: var(--radius-full);
+    background: var(--surface-container); color: var(--text); font-weight: var(--weight-medium); cursor: pointer;
+    border-inline-end-width: var(--space-3); /* moves the native arrow in from the pill's end */
+  }
+  .search-filters + .sr-only + .shelf { margin-top: var(--space-10); }
+  .search-filters ~ .shelf .poster-grid { --poster-gap: var(--space-5); row-gap: var(--space-8); }
+  .search-filters ~ .catalog-feedback { justify-content: center; margin-top: var(--space-6); text-align: center; }
+
+  .search-empty { min-height: 20rem; margin-top: var(--space-8); border: 0; border-radius: var(--radius-xl); background: var(--surface-low); }
+  .search-empty h2 { font-size: var(--text-h2); }
+}
+@media (width > 56em) and (hover: hover) {
+  .search-filters .field .control:hover, .main-search:not(:focus-within):hover { background: var(--surface-high); }
+}
