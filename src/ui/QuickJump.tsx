@@ -76,7 +76,9 @@ function Palette({ entries }: { entries: ReadonlyMap<string, LibraryEntry> }) {
         <kbd aria-hidden="true">{apple ? '⌘ K' : 'Ctrl K'}</kbd>
       </button>
       <dialog ref={dialog} className="quick-jump" aria-label="Quick Jump"
-        onCancel={(event) => { event.preventDefault(); close() }} onClose={close}
+        onCancel={(event) => { event.preventDefault(); close() }}
+        // The browser reports a close late; by then it may have been opened again.
+        onClose={(event) => { if (!event.currentTarget.open) close() }}
         onClick={(event) => { if (event.target === event.currentTarget) close() }}>
         {open ? <Results entries={entries} triggerId={`${id}-trigger`} onClose={close} /> : null}
       </dialog>
