@@ -107,6 +107,7 @@ function Application() {
   const welcomePending = welcoming && signInAvailable === undefined
   const welcome = welcoming && signInAvailable === true
   const main = useRef<HTMLElement>(null)
+  const leftOpening = useRef(false)
   const previous = useRef<{ key: string; origin?: DetailOrigin }>(undefined)
   const [retryDetail, setRetryDetail] = useState(0)
   const connected = useConnection()
@@ -146,12 +147,13 @@ function Application() {
   }, [])
 
   useLayoutEffect(() => {
+    if (location.key !== openedKey) leftOpening.current = true
     if (state.status === 'loading' || detailPending) return
     const last = previous.current
     if (last?.key === location.key) return
     previous.current = { key: location.key, origin }
     // Opening the app leaves focus alone, but a link followed while the library loads still moves it.
-    if (!last && !detailId && location.key === openedKey) return
+    if (!last && !detailId && !leftOpening.current) return
     if (last) setLogOpen(false)
 
     if (!detailId && last?.origin?.url === location.pathname + location.search + location.hash) {

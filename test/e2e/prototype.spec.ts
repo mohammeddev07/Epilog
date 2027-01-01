@@ -65,6 +65,28 @@ test('opening Search while the library is still loading focuses its field', asyn
   await expect(page.getByRole('searchbox', { name: 'Search catalog' })).toBeFocused()
 })
 
+test('going Back while the library is still loading focuses the page returned to', async ({ page }) => {
+  // Hold the database open request until both navigations are done.
+  await page.addInitScript(() => {
+    const native = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess')!
+    const opened = new Promise<void>((resolve) => document.addEventListener('test:open-library', () => resolve(), { once: true }))
+    Object.defineProperty(IDBRequest.prototype, 'onsuccess', {
+      ...native,
+      set(this: IDBRequest, handler: ((event: Event) => void) | null) {
+        native.set!.call(this, handler && this instanceof IDBOpenDBRequest ? (event: Event) => void opened.then(() => handler.call(this, event)) : handler)
+      },
+    })
+  })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Search', exact: true }).click()
+  await expect(page).toHaveURL('/search')
+  await page.goBack()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByText('Opening your library…')).toBeVisible()
+  await page.evaluate(() => document.dispatchEvent(new Event('test:open-library')))
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeFocused()
+})
+
 test('search keeps the same focused card after saving and supports editing game hours', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Watch', exact: true })).toHaveCount(0)
