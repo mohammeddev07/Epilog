@@ -303,9 +303,9 @@ describe('two devices against the real sync handler', () => {
     await restored.store.applyRestore(await restored.store.previewRestore(backup), false)
     expect((await restored.store.read()).get(dune.id)).toMatchObject({ status: 'Completed', completions: [{ id: 'c-dune' }] })
     expect(await restored.store.missingSnapshots()).toEqual([{ mediaId: dune.id, catalogRef: dune.id }])
-    await restored.store.storeSnapshot(dune.id, dune)
+    await restored.store.storeSnapshots([{ mediaId: dune.id, media: dune }])
     expect((await restored.store.read()).get(dune.id)?.media.title).toBe('Dune')
-    await b.store.storeSnapshot(dune.id, dune) // the background lookup
+    await b.store.storeSnapshots([{ mediaId: dune.id, media: dune }]) // the background lookup
     now += 2 * 24 * 60 * minute // past the snapshot: the stored label carries the title
     expect(await books()).toEqual(['Dune', 'Field Notes'])
     expect(parseBackup(JSON.stringify(await b.store.exportBackup())).entries.map(({ media }) => media.label).sort()).toEqual(['Dune', 'Field Notes'])
@@ -332,7 +332,7 @@ describe('two devices against the real sync handler', () => {
     const backup = parseBackup(JSON.stringify(legacy))
     await b.store.applyRestore(await b.store.previewRestore(backup), true)
     expect(await b.store.missingSnapshots()).toEqual([{ mediaId: id, catalogRef: dune.id }])
-    await b.store.storeSnapshot(id, dune)
+    await b.store.storeSnapshots([{ mediaId: id, media: dune }])
     expect(await only(b.store)).toMatchObject({ media: { id, title: 'Dune' }, rating: 4 })
     await b.store.applyRestore(await b.store.previewRestore(backup), true)
     expect((await only(b.store)).media.title).toBe('Dune')

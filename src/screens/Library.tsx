@@ -28,6 +28,7 @@ import { iconSize } from '../ui/tokens'
 import { useDesktop } from '../ui/useDesktop'
 import { useModal } from '../ui/useModal'
 import { LibraryStats, formatHours } from './LibraryStats'
+import { YearInReview } from './YearInReview'
 
 // Library home rows, in the order people asked for them. Each opens /library?category=<section>.
 const rows = [
@@ -61,6 +62,7 @@ interface Props {
 }
 
 export function Library({ view, defaultCategory, ...props }: Props) {
+  if (view === 'year') return <YearInReview entries={props.entries} />
   if (view === 'stats') return <LibraryStats entries={[...props.entries.values()]} category={defaultCategory} />
   if (defaultCategory) return <LibraryTitles key={defaultCategory} {...props} category={defaultCategory} />
   return <LibraryHome entries={props.entries} artwork={props.artwork} />

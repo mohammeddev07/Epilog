@@ -891,18 +891,20 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
     })
   }
 
-  async function storeSnapshot(mediaId: string, media: Media) {
+  async function storeSnapshots(snapshots: readonly { mediaId: string; media: Media }[]) {
     await db.transaction('rw', db.media, db.catalog, async () => {
-      const owned = await db.media.get(mediaId)
-      const key = owned?.catalogRef
-      const identity = key ? parseCatalogKey(key) : undefined
-      if (!owned || !key || !identity) return
-      // A synced catalog book arrives without its title; keep the looked-up one so backups can name it.
-      const title = media.title.trim()
-      if (owned.format === 'BOOK' && (!owned.label || owned.label === savedBookTitle) && title && title.length <= titleLengthLimit) await db.media.update(mediaId, { label: title })
-      const now = clock()
-      const expiresAt = Math.min(now, media.catalogedAt ?? now) + catalogCacheAge(identity.provider)
-      if (expiresAt > now) await db.catalog.put({ key, mediaId, media, expiresAt })
+      for (const { mediaId, media } of snapshots) {
+        const owned = await db.media.get(mediaId) // one may have been removed meanwhile
+        const key = owned?.catalogRef
+        const identity = key ? parseCatalogKey(key) : undefined
+        if (!owned || !key || !identity) continue
+        // A synced catalog book arrives without its title; keep the looked-up one so backups can name it.
+        const title = media.title.trim()
+        if (owned.format === 'BOOK' && (!owned.label || owned.label === savedBookTitle) && title && title.length <= titleLengthLimit) await db.media.update(mediaId, { label: title })
+        const now = clock()
+        const expiresAt = Math.min(now, media.catalogedAt ?? now) + catalogCacheAge(identity.provider)
+        if (expiresAt > now) await db.catalog.put({ key, mediaId, media, expiresAt })
+      }
     })
   }
 
@@ -938,7 +940,7 @@ export function createLibrary(name = 'epilog', clock = Date.now, changed: () => 
     read, watch, save, completeToday, uncomplete, savePreference, setEpisode, remove, exportBackup, previewRestore, applyRestore, previewImport, applyImport,
     purgeExpired, refreshSnapshot, readResponse, cacheResponse,
     account, setAccount, lastSub, setCursor, pendingChanges, parkChanges, parkedChanges, hasUnsyncedChanges, acknowledge, applyRemote, resetRemote, commitSync, enqueueAll,
-    saveMergeSnapshot, mergeSnapshot, clearAll, storeSnapshot, missingSnapshots,
+    saveMergeSnapshot, mergeSnapshot, clearAll, storeSnapshots, missingSnapshots,
     close: () => db.close(),
     deleteDatabase: () => db.delete(),
   }

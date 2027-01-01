@@ -72,6 +72,13 @@ export class BookAdapter {
     })
     return { items, hasMore: page * searchResultLimit < Number(data.numFound ?? data.num_found) }
   }
+  async details(ids: readonly string[]) {
+    const params = new URLSearchParams({ q: `key:(${ids.map((id) => `"/works/${id}"`).join(' OR ')})`, limit: String(ids.length),
+      fields: 'key,title,author_name,cover_i,first_publish_year,subject,description' })
+    const data = record(await this.get('search.json?' + params))
+    if (!Array.isArray(data?.docs)) throw new CatalogFailure(502)
+    return records(data.docs).flatMap((row) => book(row) ?? [])
+  }
   async detail(id: string) {
     const row = record(await this.get(`works/${id}.json`))
     const item = row && book(row)

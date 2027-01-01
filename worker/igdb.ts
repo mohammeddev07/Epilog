@@ -10,7 +10,9 @@ export interface GameCredentials {
   clientSecret?: string
 }
 
-const gameFields = 'fields name,summary,first_release_date,cover.image_id,genres.name,alternative_names.name;'
+const gameFieldNames = ['name', 'summary', 'first_release_date', 'cover.image_id', 'genres.name', 'alternative_names.name']
+const gameFields = `fields ${gameFieldNames.join(',')};`
+const similarFields = `fields ${gameFieldNames.map((name) => `similar_games.${name}`).join(',')};`
 const requestSpacing = 260
 const browsePageSize = 32
 const minimumRatings = 10
@@ -139,6 +141,16 @@ export class IgdbAdapter {
     const games = await this.request(config, 'games', `${gameFields} where id = (${ids.join(',')}); limit ${ids.length};`)
     const byId = new Map(games.map((item) => [externalId(item.id), gameMedia(item)]))
     return { items: ids.flatMap((id) => byId.get(id) ?? []), hasMore }
+  }
+
+  async similar(config: GameCredentials, id: string) {
+    const games = await this.request(config, 'games', `${similarFields} where id = ${id}; limit 1;`)
+    return { items: records(games[0]?.similar_games).flatMap((item) => gameMedia(item) ?? []) }
+  }
+
+  async details(config: GameCredentials, ids: readonly string[]) {
+    const games = await this.request(config, 'games', `${gameFields} where id = (${ids.join(',')}); limit ${ids.length};`)
+    return games.flatMap((item) => gameMedia(item) ?? [])
   }
 
   async detail(config: GameCredentials, id: string) {
