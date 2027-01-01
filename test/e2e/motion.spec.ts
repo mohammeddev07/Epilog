@@ -55,9 +55,14 @@ test('an aborted Watchlist transaction keeps the poster, focus and previous stat
 
 test('stored appearance is applied with the application bundle blocked', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('epilog:appearance:v1', 'dark'))
-  await page.route('**/src/main.tsx*', (route) => route.abort())
+  let blocked = 0
+  await page.route('**/assets/index-*.js', (route) => {
+    blocked += 1
+    return route.abort()
+  })
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/settings')
+  expect(blocked).toBeGreaterThan(0)
   expect(await page.locator('#root').innerHTML()).toBe('')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
