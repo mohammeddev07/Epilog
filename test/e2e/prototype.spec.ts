@@ -47,6 +47,24 @@ test('marks a poster watched in one tap and undoes it from the toast', async ({ 
   await expect(shelf.getByRole('button', { name: 'Mark The Last Signal watched' })).toBeVisible()
 })
 
+test('opening Search while the library is still loading focuses its field', async ({ page }) => {
+  // Click as soon as the link renders, before the browser can deliver anything from storage.
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const link = document.querySelector<HTMLAnchorElement>('.top-bar a[href="/search"]')
+      if (!link) return
+      observer.disconnect()
+      document.documentElement.dataset.clickedWhileLoading = String(Boolean(document.querySelector('.loading-library')))
+      link.click()
+    })
+    observer.observe(document, { childList: true, subtree: true })
+  })
+  await page.goto('/')
+  await expect(page).toHaveURL('/search')
+  await expect(page.locator('html')).toHaveAttribute('data-clicked-while-loading', 'true')
+  await expect(page.getByRole('searchbox', { name: 'Search catalog' })).toBeFocused()
+})
+
 test('search keeps the same focused card after saving and supports editing game hours', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Watch', exact: true })).toHaveCount(0)
