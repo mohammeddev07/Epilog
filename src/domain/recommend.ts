@@ -1,15 +1,37 @@
 import { mediaKey } from './catalog'
+import type { DiscoverSection } from './catalog'
 import { comparableTitle } from './match'
+import { primaryCategory } from './media'
 import type { LibraryEntry, Media } from './media'
 
 const seedLimit = 3
+const recentLimit = 10
 
-/** Recent titles you liked or rated 4 or 5, to find others like. Books are left out: Open Library suggests nothing similar. */
-export function likedSeeds(entries: Iterable<LibraryEntry>): Media[] {
-  return [...entries]
-    .filter(({ media, liked, rating }) => media.format !== 'BOOK' && media.identity && (liked || (rating ?? 0) >= 4))
+const isWatched = ({ status, completions, watched }: LibraryEntry) =>
+  status ? status === 'Completed' || status === 'In progress' : completions.length > 0 || watched.length > 0
+
+/** A fixed pseudo-random position for a title, so the order holds while the library changes but differs with each `random`. */
+function shuffleRank(media: Media, random: number) {
+  let hash = Math.floor(random * 2 ** 32)
+  for (const character of mediaKey(media)) {
+    hash = Math.imul(hash ^ character.codePointAt(0)!, 0x9e3779b1)
+    hash ^= hash >>> 15
+  }
+  return hash >>> 0
+}
+
+/**
+ * Titles in a category to find others like: the most recent you liked or rated 4 or 5 or, with none of those, a random
+ * pick of those you recently watched, played or read. `random` is from 0 up to 1. Anime films count as Anime only.
+ */
+export function suggestionSeeds(entries: Iterable<LibraryEntry>, category: DiscoverSection, random: number): Media[] {
+  const recent = [...entries]
+    .filter(({ media }) => media.identity && primaryCategory(media) === category)
     .toSorted((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, seedLimit).map(({ media }) => media)
+  const liked = recent.filter(({ liked, rating }) => liked || (rating ?? 0) >= 4)
+  const seeds = liked.length ? liked : recent.filter((entry) => isWatched(entry) && (entry.rating ?? 3) >= 3).slice(0, recentLimit)
+    .toSorted((a, b) => shuffleRank(a.media, random) - shuffleRank(b.media, random))
+  return seeds.slice(0, seedLimit).map(({ media }) => media)
 }
 
 const names = (media: Media) => [media.title, ...(media.aliases ?? [])].map(comparableTitle)

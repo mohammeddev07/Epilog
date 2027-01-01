@@ -84,7 +84,7 @@ export function Dashboard({ entries, onLog, onComplete }: {
           </BrowseShelf>
         )
         // Right after the lead shelf, so its late arrival moves nothing already on screen.
-        return mode === 'popular' ? [shelf, <LikedShelf key="liked" entries={entries} onLog={onLog} onComplete={onComplete} />] : [shelf]
+        return mode === 'popular' ? [shelf, <LikedShelf key="liked" category={category} entries={entries} onLog={onLog} onComplete={onComplete} />] : [shelf]
       })}
 
       {recent.length ? (

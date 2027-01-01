@@ -36,7 +36,7 @@ export function Privacy() {
         <h2 id="privacy-where">Where it’s stored</h2>
         <p>On Cloudflare, which runs Epilog’s server and database. Your library is also kept in each browser you use Epilog in.</p>
         <p>Titles you import from Letterboxd or MyAnimeList are looked up by name on TMDB automatically, through Epilog’s server, to find their posters and details. The answers stay on your device and aren’t synced. Your Watchlist order also stays in this browser.</p>
-        <p>Catalog lookups send search text or catalog IDs to TMDB, IGDB and Open Library through Epilog’s server. To suggest similar titles on your Dashboard, the catalog ID of a movie, show or game you recently liked or rated 4 or 5 is sent the same way, without the like, the rating or anything else from your library. Artwork loads from their servers. Signing in loads Google’s sign-in button, and Google’s privacy policy covers what Google does at sign-in.</p>
+        <p>Catalog lookups send search text or catalog IDs to TMDB, IGDB and Open Library through Epilog’s server. To suggest similar titles on your Dashboard, the catalog ID of a title you recently liked or rated 4 or 5, or else one you recently watched, played or read, is sent the same way, without the like, the status, the rating or anything else from your library. Artwork loads from their servers. Signing in loads Google’s sign-in button, and Google’s privacy policy covers what Google does at sign-in.</p>
       </section>
       <section aria-labelledby="privacy-use">
         <h2 id="privacy-use">How it’s used</h2>

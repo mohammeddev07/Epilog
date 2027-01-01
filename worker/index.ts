@@ -194,8 +194,8 @@ export function createCatalogWorker(
             : await igdb.detail(credentials, identity.id)
           return Response.json({ items: [media] }, { headers: responseHeaders })
         }
-        if (action === 'recommendations' && path.length === 2 && identity && identity.provider !== 'openlibrary') {
-          const value = await cachedShelf(`recommendations/${catalogKey(identity)}`, () => identity.provider === 'tmdb'
+        if (action === 'recommendations' && path.length === 2 && identity) {
+          const value = await cachedShelf(`recommendations/${catalogKey(identity)}`, () => identity.provider === 'openlibrary' ? books.similar(identity.id) : identity.provider === 'tmdb'
             ? tmdb.recommendations(env.TMDB_READ_ACCESS_TOKEN, identity.entity, identity.id) : igdb.similar(credentials, identity.id))
           return Response.json(value, { headers: responseHeaders })
         }

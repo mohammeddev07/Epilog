@@ -7,7 +7,9 @@ test.use({ baseURL: 'http://127.0.0.1:4178', reducedMotion: 'reduce' })
 const film = (number: number, title: string) => ({ id: `tmdb:movie:${number}`, identity: { provider: 'tmdb', entity: 'movie', id: String(number) },
   format: 'MOVIE', anime: false, title, description: '', genres: [], year: 2020, catalogedAt: Date.now() })
 const game = { id: 'igdb:game:7', identity: { provider: 'igdb', entity: 'game', id: '7' }, format: 'GAME', title: 'Star Courier', description: '', genres: [], year: 2020, catalogedAt: Date.now() }
-const saved = [film(1, 'Moon Lantern'), game, film(2, 'Sun Harbor')]
+const series = (number: number, title: string, anime: boolean) => ({ ...film(number, title), id: `tmdb:tv:${number}`, identity: { provider: 'tmdb', entity: 'tv', id: String(number) }, format: 'SERIES', anime })
+const book = (number: number, title: string) => ({ ...film(number, title), id: `openlibrary:work:OL${number}W`, identity: { provider: 'openlibrary', entity: 'work', id: `OL${number}W` }, format: 'BOOK', bookType: 'Novel', anime: undefined })
+const saved = [film(1, 'Moon Lantern'), game, film(2, 'Sun Harbor'), series(5, 'Soul Blade', true), series(6, 'Harbor Watch', false), book(8, 'Paper Crown')]
 
 /** Answers every catalog route; `similar` maps a seed's catalog ID to its suggestions. Records what recommendation requests carried. */
 async function catalog(page: Page, similar: Record<string, unknown[]>) {
@@ -67,11 +69,38 @@ for (const { colorScheme, width } of [{ colorScheme: 'light', width: 1280 }, { c
 }
 
 test('falls back to an earlier title, and stays hidden when none has suggestions', async ({ page }) => {
-  const similar: Record<string, unknown[]> = {}
-  const asked = await catalog(page, similar)
-  await like(page, game)
+  const asked = await catalog(page, {})
+  await like(page, saved[2])
   await like(page, saved[0])
   await page.goto('/')
-  await expect.poll(() => asked).toEqual(['tmdb:movie:1', 'igdb:game:7']) // newest first, each once
+  await expect.poll(() => asked).toEqual(['tmdb:movie:1', 'tmdb:movie:2']) // newest first, each once
   await expect(shelf(page)).toHaveCount(0)
+})
+
+const choose = (page: Page, category: string) => page.getByRole('group', { name: 'Popular This Week categories' }).getByRole('button', { name: category, exact: true }).click()
+
+test('names a liked title from the chosen category', async ({ page }) => {
+  await catalog(page, {
+    'tmdb:movie:1': [film(3, 'Tide Letters')], 'tmdb:tv:6': [series(11, 'Dock Nine', false)], 'openlibrary:work:OL8W': [book(12, 'Ink Throne')],
+    'tmdb:tv:5': [series(13, 'Live Action', false), series(14, 'Spirit Edge', true)], 'igdb:game:7': [{ ...game, id: 'igdb:game:15', identity: { ...game.identity, id: '15' }, title: 'Void Runner' }],
+  })
+  for (const item of [saved[0], saved[4], saved[5], game, saved[3]]) await like(page, item)
+  await page.goto('/')
+  for (const [category, seed, suggestion] of [['Movies', 'Moon Lantern', 'Tide Letters'], ['TV Shows', 'Harbor Watch', 'Dock Nine'], ['Books', 'Paper Crown', 'Ink Throne'],
+    ['Anime', 'Soul Blade', 'Spirit Edge'], ['Games', 'Star Courier', 'Void Runner']]) {
+    await choose(page, category)
+    await expect(shelf(page).getByRole('heading', { name: `Because you liked ${seed}` })).toBeVisible()
+    await expect(shelf(page).getByRole('link')).toHaveText([new RegExp(suggestion)])
+  }
+})
+
+test('uses a recently watched title when nothing in the category is liked', async ({ page }) => {
+  await catalog(page, { 'tmdb:movie:1': [film(3, 'Tide Letters')], 'tmdb:tv:5': [series(14, 'Spirit Edge', true)] })
+  await like(page, saved[3])
+  await page.goto('/search')
+  await page.getByRole('searchbox').fill('Moon Lantern')
+  await page.getByRole('button', { name: 'Mark Moon Lantern watched' }).click()
+  await expect(page.getByRole('button', { name: 'Open saved entry for Moon Lantern' })).toBeVisible()
+  await page.goto('/')
+  await expect(shelf(page).getByRole('heading', { name: 'Because you liked Moon Lantern' })).toBeVisible()
 })
