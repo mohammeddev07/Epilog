@@ -136,6 +136,11 @@ export class TmdbAdapter {
     return { items: items.filter((media) => inCategory(media, category)), partial, hasMore: page < Math.min(totalPages ?? page, maxCatalogPage) }
   }
 
+  async recommendations(token: string | undefined, entity: WatchEntity, id: string) {
+    const { items } = await this.list(token, entity, `/${entity}/${id}/recommendations`, {})
+    return { items }
+  }
+
   async detail(token: string | undefined, entity: WatchEntity, id: string) {
     const media = watchMedia(await this.request(token, `/${entity}/${id}`), entity)
     if (!media || media.identity?.id !== id) throw new CatalogFailure(404)

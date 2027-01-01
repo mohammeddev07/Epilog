@@ -1,4 +1,4 @@
-import { ArrowLeftIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, ArrowRightIcon } from '@phosphor-icons/react'
 import type { CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useRuntimeBackfill } from '../data/useCatalog'
@@ -6,9 +6,10 @@ import type { CatalogIdentity } from '../domain/identity'
 import type { LibraryEntry } from '../domain/media'
 import { discoverSections } from '../domain/catalog'
 import type { DiscoverSection } from '../domain/catalog'
-import { inCategory } from '../domain/media'
+import { inCategory, localDate } from '../domain/media'
 import { isFinished, kinds, libraryStats, monthlyCompletions, statusCounts } from '../domain/stats'
 import type { Ranked } from '../domain/stats'
+import { reviewYear } from '../domain/year'
 import { bookTypeLabels } from '../domain/books'
 import { CategoryPicker } from '../ui/CategoryPicker'
 import { DecodeText } from '../ui/DecodeText'
@@ -109,6 +110,7 @@ export function LibraryStats({ entries: all, category }: { entries: readonly Lib
           <h1 tabIndex={-1} aria-label={title}><DecodeText key={title} text={title} /></h1>
           <p>Your viewing, playing, and reading totals.</p>
         </div>
+        {category ? null : <Link className="button button-secondary" to="/library?view=year">{reviewYear(localDate())} in review <ArrowRightIcon size={iconSize.sm} aria-hidden="true" /></Link>}
       </header>
       {all.length ? (
         <CategoryPicker value={category ?? everything} options={[everything, ...discoverSections]} label="Stats for" onChange={(value) =>

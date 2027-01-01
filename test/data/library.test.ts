@@ -346,8 +346,26 @@ describe('IndexedDB library', () => {
     const [[id, entry]] = await store.read()
     expect(entry.media.identity).toEqual(catalogGame.identity)
     expect((await store.savePreference(catalogGame, { kind: 'rating', value: 3 })).id).toBe(id)
-    await store.storeSnapshot(id, { ...catalogGame, catalogedAt: now })
+    await store.storeSnapshots([{ mediaId: id, media: { ...catalogGame, catalogedAt: now } }])
     expect(await store.missingSnapshots()).toEqual([])
+  })
+
+  it('stores a batch of details in one write, so the library refreshes once', async () => {
+    const store = open()
+    await store.savePreference(catalogGame, { kind: 'like', value: true })
+    await store.savePreference(catalogFilm, { kind: 'like', value: true })
+    const ids = new Map([...await store.read()].map(([id, { media }]) => [media.identity!.provider, id]))
+    const titles: string[][] = []
+    const subscription = store.watch().subscribe((entries) => { titles.push([...entries.values()].map(({ media }) => media.title).sort()) })
+    await vi.waitFor(() => expect(titles).toHaveLength(1))
+    await store.storeSnapshots([
+      { mediaId: ids.get('igdb')!, media: { ...catalogGame, title: 'New game', catalogedAt: Date.now() } },
+      { mediaId: 'removed-meanwhile', media: catalogFilm },
+      { mediaId: ids.get('tmdb')!, media: { ...catalogFilm, title: 'New film', catalogedAt: Date.now() } },
+    ])
+    await vi.waitFor(() => expect(titles.at(-1)).toEqual(['New film', 'New game']))
+    subscription.unsubscribe()
+    expect(titles).toHaveLength(2)
   })
 
   it('queues changes only while signed in, folding repeat edits into one change', async () => {

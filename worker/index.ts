@@ -1,11 +1,12 @@
 import { z } from 'zod'
 import { BookAdapter } from './books'
 import { bookTypes } from '../src/domain/books'
-import { browseCatalogPath, cleanQuery, discoverSections, maxCatalogPage, parseReleasePeriod, queryLimit, sectionPaths } from '../src/domain/catalog'
+import { browseCatalogPath, cleanQuery, detailBatchLimit, discoverSections, maxCatalogPage, parseReleasePeriod, queryLimit, sectionPaths } from '../src/domain/catalog'
 import type { BrowseQuery, CatalogItems } from '../src/domain/catalog'
-import { parseCatalogKey } from '../src/domain/identity'
+import { catalogKey, parseCatalogKey } from '../src/domain/identity'
 import { matchBatchLimit } from '../src/domain/match'
 import { titleLengthLimit } from '../src/domain/media'
+import type { Media } from '../src/domain/media'
 import { createAccountRoutes } from './auth'
 import type { D1Database } from './d1'
 import { deploymentConfig } from './deployment-config'
@@ -37,6 +38,7 @@ const matchBody = z.strictObject({ titles: z.array(z.strictObject({
   anime: z.boolean(),
   year: z.int().min(1800).max(2200).optional(),
 })).min(1).max(matchBatchLimit) })
+const detailsBody = z.strictObject({ ids: z.array(z.string().refine((id) => parseCatalogKey(id) !== undefined)).min(1).max(detailBatchLimit) })
 const routePrefix = '/api/catalog/'
 const cacheAge = 20 * 60_000
 const shelfCacheLimit = 64
@@ -68,6 +70,20 @@ export function createCatalogWorker(
   const igdb = new IgdbAdapter(fetcher)
   const shelves = new Map<string, { value: Shelf; until: number }>()
 
+  /** Public lists are the same for everyone, so they're kept for a while. Incomplete ones aren't. */
+  async function cachedShelf(key: string, load: () => Promise<Shelf>) {
+    const cached = shelves.get(key)
+    if (cached && cached.until > Date.now()) return cached.value
+    const value = await load()
+    if (!value.partial) {
+      shelves.delete(key)
+      const oldest = shelves.keys().next().value
+      if (oldest && shelves.size >= shelfCacheLimit) shelves.delete(oldest)
+      shelves.set(key, { value, until: Date.now() + cacheAge })
+    }
+    return value
+  }
+
   return {
     async fetch(request: Request, env: Env): Promise<Response> {
       const account = await accounts.fetch(request, env)
@@ -86,7 +102,7 @@ export function createCatalogWorker(
         const path = url.pathname.slice(routePrefix.length).split('/')
         const [action, key, segment] = path
         if (path.length > 3) throw new CatalogFailure(404)
-        if (request.method !== (action === 'search' || action === 'match' ? 'POST' : 'GET')) throw new CatalogFailure(405)
+        if (request.method !== (action === 'search' || action === 'match' || action === 'details' ? 'POST' : 'GET')) throw new CatalogFailure(405)
         const credentials = { clientId: env.IGDB_CLIENT_ID, clientSecret: env.IGDB_CLIENT_SECRET }
 
         const rate = await env.CATALOG_RATE_LIMITER?.limit({
@@ -119,6 +135,38 @@ export function createCatalogWorker(
           return Response.json({ matches }, { headers: responseHeaders })
         }
 
+        // Details of saved titles. `missing` ones don't exist; one whose lookup failed is left out of both, so the device asks again later.
+        if (action === 'details' && path.length === 1) {
+          if (!isJson(request) || url.search) throw new CatalogFailure(400)
+          const body = detailsBody.safeParse(await readJson(request, 4096, 400))
+          if (!body.success) throw new CatalogFailure(400)
+          const ids = [...new Set(body.data.ids)]
+          const identities = ids.map((id) => parseCatalogKey(id)!)
+          const games = identities.filter(({ provider }) => provider === 'igdb')
+          const works = identities.filter(({ provider }) => provider === 'openlibrary')
+          // IGDB and Open Library answer for many titles at once; TMDB takes one at a time.
+          const lookups = [
+            ...(games.length ? [{ asked: games, items: igdb.details(credentials, games.map(({ id }) => id)) }] : []),
+            ...(works.length ? [{ asked: works, items: books.details(works.map(({ id }) => id)) }] : []),
+            ...identities.flatMap((identity) => identity.provider === 'tmdb'
+              ? [{ asked: [identity], items: tmdb.detail(env.TMDB_READ_ACCESS_TOKEN, identity.entity, identity.id).then((media) => [media]) }] : []),
+          ]
+          const results = await Promise.allSettled(lookups.map(({ items }) => items))
+          const items: Media[] = []
+          const missing: string[] = []
+          const failures: unknown[] = []
+          for (const [index, result] of results.entries()) {
+            const asked = lookups[index].asked.map(catalogKey)
+            if (result.status === 'fulfilled') {
+              items.push(...result.value)
+              missing.push(...asked.filter((id) => !result.value.some((media) => media.id === id)))
+            } else if (result.reason instanceof CatalogFailure && result.reason.status === 404) missing.push(...asked)
+            else failures.push(result.reason)
+          }
+          if (failures.length === results.length) throw failures[0]
+          return Response.json({ items, missing }, { headers: responseHeaders })
+        }
+
         if ((action === 'popular' && path.length === 2) || (action === 'discover' && path.length === 3)) {
           const section = action === 'popular' ? key : segment
           const category = discoverSections.find((item) => sectionPaths[item] === section)
@@ -133,17 +181,9 @@ export function createCatalogWorker(
           const { query, page } = readBrowse(action === 'popular' ? action : key, params)
           if (type) query.bookType = type
           const cacheKey = browseCatalogPath(category, query, page)
-          const cached = shelves.get(cacheKey)
-          if (cached && cached.until > Date.now()) return Response.json(cached.value, { headers: responseHeaders })
-          const value: Shelf = category === 'Books' ? await books.browse(query, page, type) : category === 'Games'
-            ? await igdb.browse(credentials, query, page)
-            : await tmdb.browse(env.TMDB_READ_ACCESS_TOKEN, category, query, page)
-          if (!value.partial) {
-            shelves.delete(cacheKey)
-            const oldest = shelves.keys().next().value
-            if (oldest && shelves.size >= shelfCacheLimit) shelves.delete(oldest)
-            shelves.set(cacheKey, { value, until: Date.now() + cacheAge })
-          }
+          const value = await cachedShelf(cacheKey, () => category === 'Books' ? books.browse(query, page, type) : category === 'Games'
+            ? igdb.browse(credentials, query, page)
+            : tmdb.browse(env.TMDB_READ_ACCESS_TOKEN, category, query, page))
           return Response.json(value, { headers: responseHeaders })
         }
 
@@ -153,6 +193,11 @@ export function createCatalogWorker(
             ? await tmdb.detail(env.TMDB_READ_ACCESS_TOKEN, identity.entity, identity.id)
             : await igdb.detail(credentials, identity.id)
           return Response.json({ items: [media] }, { headers: responseHeaders })
+        }
+        if (action === 'recommendations' && path.length === 2 && identity && identity.provider !== 'openlibrary') {
+          const value = await cachedShelf(`recommendations/${catalogKey(identity)}`, () => identity.provider === 'tmdb'
+            ? tmdb.recommendations(env.TMDB_READ_ACCESS_TOKEN, identity.entity, identity.id) : igdb.similar(credentials, identity.id))
+          return Response.json(value, { headers: responseHeaders })
         }
         if (action === 'season' && identity?.entity === 'tv' && segment && /^\d{1,5}$/.test(segment)) {
           const episodes = await tmdb.season(env.TMDB_READ_ACCESS_TOKEN, identity.id, Number(segment))

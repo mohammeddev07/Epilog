@@ -7,6 +7,7 @@ import { backupFileName, backupSizeLimit } from '../domain/backup'
 import type { Backup, RestorePreview } from '../domain/backup'
 import { localDate } from '../domain/media'
 import { rise, useMotionEnabled } from './motion'
+import { downloadFile } from './download'
 import { iconSize } from './tokens'
 
 export function BackupPanel({ onRestore }: { onRestore: (count: number) => void }) {
@@ -43,14 +44,7 @@ export function BackupPanel({ onRestore }: { onRestore: (count: number) => void 
     void run(async () => {
       const file = new Blob([JSON.stringify(await backup(), null, 2)], { type: 'application/json' })
       if (file.size > backupSizeLimit) throw new Error('This library exceeds the 10 MB portable backup limit.')
-      const url = URL.createObjectURL(file)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      document.body.append(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      downloadFile(file, name)
     }, 'The library could not be exported. Try again.')
   }
 

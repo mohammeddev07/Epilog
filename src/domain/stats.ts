@@ -56,13 +56,13 @@ function minutesSpent(entry: LibraryEntry) {
   return media.format === 'MOVIE' ? media.runtime * Math.max(1, entry.completions.length) : media.runtime * episodesSeen(entry)
 }
 
-function rank(values: readonly string[], limit = 8): Ranked {
+export function rank(values: readonly string[], limit = 8): Ranked {
   const counts = new Map<string, number>()
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
   return [...counts].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit)
 }
 
-function longestRun(numbers: Set<number>) {
+export function longestRun(numbers: Set<number>) {
   let best = 0
   for (const start of numbers) {
     if (numbers.has(start - 1)) continue

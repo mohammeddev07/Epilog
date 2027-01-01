@@ -7,11 +7,13 @@ import { browseModes, defaultPopularCategory, defaultReleasePeriod, discoverSect
 import type { BrowseQuery, DiscoverSection } from '../domain/catalog'
 import { useBrowseTitles } from '../data/useBrowseTitles'
 import { inOrder, readWatchlistOrder } from '../data/watchlist-order'
-import { isWatchlisted, primaryCategory } from '../domain/media'
+import { isWatchlisted, localDate, primaryCategory } from '../domain/media'
 import type { LibraryEntry } from '../domain/media'
+import { isReviewSeason, reviewYear } from '../domain/year'
 import { BrowseShelf } from '../ui/BrowseShelf'
 import { CategoryPicker } from '../ui/CategoryPicker'
 import { FeaturedTitle } from '../ui/FeaturedTitle'
+import { LikedShelf } from '../ui/LikedShelf'
 import { ProgressList } from '../ui/MediaCards'
 import type { OpenLog, QuickComplete } from '../ui/MediaCards'
 import { ReleaseDatePicker } from '../ui/ReleaseDatePicker'
@@ -27,6 +29,7 @@ export function Dashboard({ entries, onLog, onComplete }: {
   const [bookType, setBookType] = useState<BookType>()
   const [period, setPeriod] = useState(defaultReleasePeriod)
   const desktop = useDesktop()
+  const today = localDate()
   const popularQuery: BrowseQuery = { mode: 'popular', bookType: category === 'Books' ? bookType : undefined }
   const popular = useBrowseTitles(category, popularQuery)
   const recent = [...entries.values()].sort((a, b) => b.updatedAt - a.updatedAt)
@@ -52,6 +55,7 @@ export function Dashboard({ entries, onLog, onComplete }: {
           <p>{entries.size ? 'Pick up where you left off.' : 'Start your library with a title you’ve watched, played, or read.'}</p>
         </div>
         {desktop ? searchPrompt : null}
+        {entries.size && isReviewSeason(today) ? <Link className="button button-secondary" to="/library?view=year">{reviewYear(today)} in review <ArrowRightIcon size={iconSize.sm} aria-hidden="true" /></Link> : null}
       </header>
       <FeaturedTitle feed={popular} query={popularQuery} />
 
@@ -70,15 +74,17 @@ export function Dashboard({ entries, onLog, onComplete }: {
 
       {desktop ? null : searchPrompt}
 
-      {browseModes.map((mode) => {
+      {browseModes.flatMap((mode) => {
         const query: BrowseQuery = mode === 'popular' ? popularQuery : { ...(mode === 'release' ? { mode, period } : { mode }), bookType: popularQuery.bookType }
-        return (
+        const shelf = (
           <BrowseShelf key={mode} category={category} query={query} feed={mode === 'popular' ? popular : undefined} entries={entries} onLog={onLog} onComplete={onComplete}>
             {mode === 'popular' ? <CategoryPicker value={category} options={discoverSections} onChange={setCategory} label={popularTitle + ' categories'} /> : null}
             {mode === 'popular' && category === 'Books' && <BookTypeFilter value={bookType} onChange={setBookType} />}
             {mode === 'release' ? <ReleaseDatePicker value={period} onChange={setPeriod} /> : null}
           </BrowseShelf>
         )
+        // Right after the lead shelf, so its late arrival moves nothing already on screen.
+        return mode === 'popular' ? [shelf, <LikedShelf key="liked" entries={entries} onLog={onLog} onComplete={onComplete} />] : [shelf]
       })}
 
       {recent.length ? (
