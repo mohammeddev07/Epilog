@@ -335,3 +335,64 @@ describe('artwork matches for imported titles', () => {
     expect((await worker.fetch(ask([title]), env)).status).toBe(502)
   })
 })
+
+describe('details for a batch of saved titles', () => {
+  const ask = (ids: unknown, extra = {}) => new Request(`${origin}/api/catalog/details`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, ...extra }),
+  })
+
+  it('asks IGDB and Open Library once each, and tells titles that don’t exist from ones it couldn’t check', async () => {
+    const calls: string[] = []
+    const worker = createCatalogWorker(vi.fn<typeof fetch>(async (input, init) => {
+      const url = new URL(String(input))
+      calls.push(url.hostname)
+      if (url.hostname === 'id.twitch.tv') return Response.json({ access_token: 'fixture-app-token', expires_in: 600 })
+      if (url.hostname === 'api.igdb.com') {
+        expect(String(init?.body)).toContain('where id = (11,12,13); limit 3;')
+        return Response.json([{ id: 12, name: 'Second game' }, { id: 11, name: 'First game' }])
+      }
+      if (url.hostname === 'openlibrary.org') {
+        expect(url.pathname).toBe('/search.json')
+        expect(url.searchParams.get('q')).toBe('key:("/works/OL1W" OR "/works/OL2W")')
+        return Response.json({ numFound: 1, docs: [{ key: '/works/OL1W', title: 'A book', subject: ['Fiction'], description: 'About a book.' }] })
+      }
+      if (url.pathname === '/3/movie/1') return Response.json({ id: 1, title: 'A film', runtime: 100 })
+      if (url.pathname === '/3/tv/1') return Response.json({ id: 1, name: 'A show' })
+      return new Response('', { status: url.pathname === '/3/movie/404' ? 404 : 500 })
+    }))
+    const response = await worker.fetch(ask(['tmdb:movie:1', 'igdb:game:11', 'openlibrary:work:OL1W', 'tmdb:tv:1', 'igdb:game:12', 'igdb:game:13',
+      'openlibrary:work:OL2W', 'tmdb:movie:404', 'tmdb:movie:500', 'tmdb:movie:1']), env)
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(Object.fromEntries(body.items.map((item: { id: string; title: string }) => [item.id, item.title]))).toEqual({
+      'tmdb:movie:1': 'A film', 'tmdb:tv:1': 'A show', 'igdb:game:11': 'First game', 'igdb:game:12': 'Second game', 'openlibrary:work:OL1W': 'A book',
+    })
+    expect(body.items.find((item: { id: string }) => item.id === 'openlibrary:work:OL1W').description).toBe('About a book.')
+    expect(body.missing.sort()).toEqual(['igdb:game:13', 'openlibrary:work:OL2W', 'tmdb:movie:404']) // not tmdb:movie:500
+    expect(calls.toSorted()).toEqual(['api.igdb.com', ...Array(4).fill('api.themoviedb.org'), 'id.twitch.tv', 'openlibrary.org'])
+  })
+
+  it('keeps one provider’s titles when another is down', async () => {
+    const worker = createCatalogWorker(vi.fn<typeof fetch>(async (input) => String(input).includes('themoviedb')
+      ? Response.json({ id: 1, title: 'A film' }) : new Response('', { status: 503 })))
+    const body = await (await worker.fetch(ask(['openlibrary:work:OL1W', 'igdb:game:11', 'tmdb:movie:1']), env)).json()
+    expect(body).toMatchObject({ items: [{ id: 'tmdb:movie:1' }], missing: [] })
+  })
+
+  it('rejects malformed batches without contacting providers', async () => {
+    const upstream = vi.fn<typeof fetch>()
+    const worker = createCatalogWorker(upstream)
+    const many = Array.from({ length: 21 }, (_, index) => `tmdb:movie:${index + 1}`)
+    for (const request of [ask([]), ask(many), ask(['tmdb:movie:x']), ask(['tmdb:movie:1'], { extra: 1 }), ask('tmdb:movie:1')]) {
+      expect((await worker.fetch(request, env)).status).toBe(400)
+    }
+    expect((await worker.fetch(new Request(`${origin}/api/catalog/details`), env)).status).toBe(405)
+    expect(upstream).not.toHaveBeenCalled()
+  })
+
+  it('passes on throttling when nothing could be checked', async () => {
+    const worker = createCatalogWorker(vi.fn<typeof fetch>(async () => new Response('', { status: 429, headers: { 'Retry-After': '19' } })))
+    const response = await worker.fetch(ask(['tmdb:movie:1', 'tmdb:movie:2']), env)
+    expect([response.status, response.headers.get('Retry-After')]).toEqual([429, '19'])
+  })
+})

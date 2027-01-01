@@ -141,6 +141,11 @@ export class IgdbAdapter {
     return { items: ids.flatMap((id) => byId.get(id) ?? []), hasMore }
   }
 
+  async details(config: GameCredentials, ids: readonly string[]) {
+    const games = await this.request(config, 'games', `${gameFields} where id = (${ids.join(',')}); limit ${ids.length};`)
+    return games.flatMap((item) => gameMedia(item) ?? [])
+  }
+
   async detail(config: GameCredentials, id: string) {
     const games = await this.request(config, 'games', `${gameFields} where id = ${id}; limit 1;`)
     const media = games[0] && gameMedia(games[0])

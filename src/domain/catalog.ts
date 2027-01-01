@@ -20,6 +20,8 @@ export const queryLimit = 120
 export const searchResultLimit = 16
 export const browsePreviewSize = 12
 export const maxCatalogPage = 500
+/** Most saved titles one details request may ask about: each TMDB title costs a provider call, and a Worker request allows 50. */
+export const detailBatchLimit = 20
 export const popularTitle = 'Popular This Week'
 export const defaultPopularCategory = discoverSections[0]
 

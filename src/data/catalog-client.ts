@@ -12,10 +12,6 @@ export class CatalogResponseError extends Error {
   }
 }
 
-/** Worth retrying later: offline, timeouts, throttling and server errors. Anything else about one title is permanent. */
-export const isTransient = (cause: unknown) =>
-  !(cause instanceof CatalogResponseError) || cause.status === 429 || cause.status >= 500
-
 const backoffs = new Map<Provider, number>()
 const previews = new Map<string, Media>()
 
@@ -92,6 +88,27 @@ export async function fetchMatches(titles: readonly MatchRequest[], signal: Abor
   if (!isObject(body) || !Array.isArray(body.matches)) throw new CatalogResponseError(502)
   return body.matches.flatMap((item: unknown) => isObject(item) && typeof item.id === 'string' && (item.media === null || isMedia(item.media))
     ? [{ id: item.id, media: item.media }] : [])
+}
+
+/** `missing` titles don't exist in the catalog. A title in neither list couldn't be checked, and is worth asking about again. */
+export interface TitleDetails { items: Media[]; missing: string[] }
+
+/** Looks up the details of saved titles by catalog ID, up to `detailBatchLimit` at a time. */
+export async function fetchDetails(ids: readonly string[], signal: AbortSignal): Promise<TitleDetails> {
+  const response = await fetch('/api/catalog/details', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(40_000)]),
+  })
+  if (!response.ok) throw new CatalogResponseError(response.status)
+  const body: unknown = await response.json()
+  if (!isObject(body) || !Array.isArray(body.items) || !Array.isArray(body.missing)) throw new CatalogResponseError(502)
+  return {
+    items: body.items.filter(isMedia).filter(({ id }) => ids.includes(id)),
+    missing: ids.filter((id) => (body.missing as unknown[]).includes(id)),
+  }
 }
 
 const inflight = new Map<string, Promise<CatalogPayload>>()

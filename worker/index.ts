@@ -1,11 +1,12 @@
 import { z } from 'zod'
 import { BookAdapter } from './books'
 import { bookTypes } from '../src/domain/books'
-import { browseCatalogPath, cleanQuery, discoverSections, maxCatalogPage, parseReleasePeriod, queryLimit, sectionPaths } from '../src/domain/catalog'
+import { browseCatalogPath, cleanQuery, detailBatchLimit, discoverSections, maxCatalogPage, parseReleasePeriod, queryLimit, sectionPaths } from '../src/domain/catalog'
 import type { BrowseQuery, CatalogItems } from '../src/domain/catalog'
-import { parseCatalogKey } from '../src/domain/identity'
+import { catalogKey, parseCatalogKey } from '../src/domain/identity'
 import { matchBatchLimit } from '../src/domain/match'
 import { titleLengthLimit } from '../src/domain/media'
+import type { Media } from '../src/domain/media'
 import { createAccountRoutes } from './auth'
 import type { D1Database } from './d1'
 import { deploymentConfig } from './deployment-config'
@@ -37,6 +38,7 @@ const matchBody = z.strictObject({ titles: z.array(z.strictObject({
   anime: z.boolean(),
   year: z.int().min(1800).max(2200).optional(),
 })).min(1).max(matchBatchLimit) })
+const detailsBody = z.strictObject({ ids: z.array(z.string().refine((id) => parseCatalogKey(id) !== undefined)).min(1).max(detailBatchLimit) })
 const routePrefix = '/api/catalog/'
 const cacheAge = 20 * 60_000
 const shelfCacheLimit = 64
@@ -86,7 +88,7 @@ export function createCatalogWorker(
         const path = url.pathname.slice(routePrefix.length).split('/')
         const [action, key, segment] = path
         if (path.length > 3) throw new CatalogFailure(404)
-        if (request.method !== (action === 'search' || action === 'match' ? 'POST' : 'GET')) throw new CatalogFailure(405)
+        if (request.method !== (action === 'search' || action === 'match' || action === 'details' ? 'POST' : 'GET')) throw new CatalogFailure(405)
         const credentials = { clientId: env.IGDB_CLIENT_ID, clientSecret: env.IGDB_CLIENT_SECRET }
 
         const rate = await env.CATALOG_RATE_LIMITER?.limit({
@@ -117,6 +119,38 @@ export function createCatalogWorker(
           if (failure && results.every((result) => result.status === 'rejected')) throw failure.reason
           const matches = results.flatMap((result, index) => result.status === 'fulfilled' ? [{ id: titles[index].id, media: result.value ?? null }] : [])
           return Response.json({ matches }, { headers: responseHeaders })
+        }
+
+        // Details of saved titles. `missing` ones don't exist; one whose lookup failed is left out of both, so the device asks again later.
+        if (action === 'details' && path.length === 1) {
+          if (!isJson(request) || url.search) throw new CatalogFailure(400)
+          const body = detailsBody.safeParse(await readJson(request, 4096, 400))
+          if (!body.success) throw new CatalogFailure(400)
+          const ids = [...new Set(body.data.ids)]
+          const identities = ids.map((id) => parseCatalogKey(id)!)
+          const games = identities.filter(({ provider }) => provider === 'igdb')
+          const works = identities.filter(({ provider }) => provider === 'openlibrary')
+          // IGDB and Open Library answer for many titles at once; TMDB takes one at a time.
+          const lookups = [
+            ...(games.length ? [{ asked: games, items: igdb.details(credentials, games.map(({ id }) => id)) }] : []),
+            ...(works.length ? [{ asked: works, items: books.details(works.map(({ id }) => id)) }] : []),
+            ...identities.flatMap((identity) => identity.provider === 'tmdb'
+              ? [{ asked: [identity], items: tmdb.detail(env.TMDB_READ_ACCESS_TOKEN, identity.entity, identity.id).then((media) => [media]) }] : []),
+          ]
+          const results = await Promise.allSettled(lookups.map(({ items }) => items))
+          const items: Media[] = []
+          const missing: string[] = []
+          const failures: unknown[] = []
+          for (const [index, result] of results.entries()) {
+            const asked = lookups[index].asked.map(catalogKey)
+            if (result.status === 'fulfilled') {
+              items.push(...result.value)
+              missing.push(...asked.filter((id) => !result.value.some((media) => media.id === id)))
+            } else if (result.reason instanceof CatalogFailure && result.reason.status === 404) missing.push(...asked)
+            else failures.push(result.reason)
+          }
+          if (failures.length === results.length) throw failures[0]
+          return Response.json({ items, missing }, { headers: responseHeaders })
         }
 
         if ((action === 'popular' && path.length === 2) || (action === 'discover' && path.length === 3)) {

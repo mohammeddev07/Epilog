@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { CatalogResponseError, fetchCatalog, isTransient } from '../../src/data/catalog-client'
+import { fetchCatalog, fetchDetails } from '../../src/data/catalog-client'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -26,9 +26,21 @@ it('shares one in-flight read between callers, and one caller leaving does not c
   expect(upstream).toHaveBeenCalledTimes(4)
 })
 
-it('treats offline, timeouts, throttling and server errors as transient, and other client errors as permanent', () => {
-  for (const cause of [new TypeError('Failed to fetch'), new DOMException('timeout', 'TimeoutError'), new CatalogResponseError(429), new CatalogResponseError(500), new CatalogResponseError(502)]) {
-    expect(isTransient(cause)).toBe(true)
-  }
-  for (const status of [400, 403, 404]) expect(isTransient(new CatalogResponseError(status))).toBe(false)
+it('keeps only readable details for the titles it asked about', async () => {
+  const upstream = vi.fn<typeof fetch>(async () => Response.json({
+    items: [movie, { ...movie, id: 'tmdb:movie:9', identity: { ...movie.identity, id: '9' } }, { id: 'tmdb:movie:2', title: 'No identity' }],
+    missing: ['tmdb:movie:3', 'tmdb:movie:8', 7],
+  }))
+  vi.stubGlobal('fetch', upstream)
+  const ids = ['tmdb:movie:1', 'tmdb:movie:2', 'tmdb:movie:3']
+  expect(await fetchDetails(ids, new AbortController().signal)).toEqual({ items: [movie], missing: ['tmdb:movie:3'] })
+  expect([upstream.mock.calls[0][0], JSON.parse(String(upstream.mock.calls[0][1]?.body))]).toEqual(['/api/catalog/details', { ids }])
+})
+
+it('rejects failed and unreadable detail responses', async () => {
+  const ask = () => fetchDetails(['tmdb:movie:1'], new AbortController().signal)
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'rate_limited' }, { status: 429 })))
+  await expect(ask()).rejects.toMatchObject({ status: 429 })
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ items: [movie] })))
+  await expect(ask()).rejects.toMatchObject({ status: 502 })
 })

@@ -2,11 +2,12 @@ import type { BookType } from '../domain/books'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { browseCatalogPath, cleanQuery, defaultPopularCategory, defaultReleasePeriod, discoverSections } from '../domain/catalog'
 import type { BrowseQuery, CatalogPayload, DiscoverSection, Provider } from '../domain/catalog'
-import { catalogKey, parseCatalogKey } from '../domain/identity'
+import { catalogKey } from '../domain/identity'
 import type { CatalogIdentity } from '../domain/identity'
 import type { LibraryEntry } from '../domain/media'
 import { matchBatchLimit } from '../domain/match'
-import { CatalogResponseError, fetchCatalog, fetchMatches, isTransient, rememberPreview } from './catalog-client'
+import { CatalogResponseError, fetchCatalog, fetchDetails, fetchMatches, rememberPreview } from './catalog-client'
+import { createSnapshotHydration, lookupTurn, wait } from './hydration'
 import { library } from './library'
 
 export const demoMode = import.meta.env.MODE === 'demo'
@@ -38,20 +39,6 @@ function online() {
 
 export function useConnection() {
   return useSyncExternalStore(subscribe, online, () => true)
-}
-
-function wait(ms: number, signal: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    if (signal.aborted) {
-      reject(signal.reason)
-      return
-    }
-    const timer = window.setTimeout(resolve, ms)
-    signal.addEventListener('abort', () => {
-      window.clearTimeout(timer)
-      reject(signal.reason)
-    }, { once: true })
-  })
 }
 
 const resourceKey = (path: string, query?: string, cacheVersion?: string) =>
@@ -227,18 +214,12 @@ export function useRuntimeBackfill(identities: readonly CatalogIdentity[]) {
   return { working: !demoMode && connected && Boolean(keys) && done !== keys }
 }
 
-const hydrationPerMinute = 40
-const hydrationSent: number[] = []
-const hydrationSkipped = new Set<string>() // titles the catalog permanently can't describe; not asked again this session
+const hydration = createSnapshotHydration(library, fetchDetails)
 
 /**
  * Entries that arrive by sync carry only a catalog ID, and snapshots expire, so some library titles have no name or
- * poster to show. While online, fetch their details one at a time, most recently updated first, and store each
- * snapshot; the live library re-renders itself. A transient failure (offline, timeout, 429, 5xx) stops it until the
- * set of missing titles changes or the connection returns; a permanent one (other 4xx, no details, unreadable ID)
- * skips that title for the session and carries on with the next. Skipped in the demo.
- * ponytail: 40 detail requests per rolling minute (the Worker allows 60, the rest is for interactive use); add a
- * batch detail endpoint to the Worker if libraries are large enough that this takes too long.
+ * poster to show. While online, look their details up in the background; the live library re-renders itself. Starts
+ * again when the library changes or the connection returns. Skipped in the demo.
  */
 export function useSnapshotHydration(entries: ReadonlyMap<string, LibraryEntry>) {
   const connected = useConnection()
@@ -246,13 +227,12 @@ export function useSnapshotHydration(entries: ReadonlyMap<string, LibraryEntry>)
   useEffect(() => { latest.current = entries })
   const gate = useRef<AbortController>(undefined)
   const running = useRef<AbortSignal>(undefined)
-  const failedOn = useRef('')
 
   useEffect(() => {
     if (demoMode || !connected) return
     const controller = new AbortController()
     gate.current = controller
-    failedOn.current = ''
+    hydration.retry()
     return () => {
       controller.abort()
       gate.current = undefined
@@ -263,50 +243,9 @@ export function useSnapshotHydration(entries: ReadonlyMap<string, LibraryEntry>)
     const signal = gate.current?.signal
     if (!signal || !entries.size || running.current === signal) return // no entries yet: nothing to order or look up
     running.current = signal
-    const tried = new Set<string>() // a snapshot that can't be stored must not be fetched again
-    void (async () => {
-      try {
-        for (;;) {
-          const missing = (await library.missingSnapshots()).filter(({ catalogRef }) => !tried.has(catalogRef) && !hydrationSkipped.has(catalogRef))
-            .sort((a, b) => (latest.current.get(b.mediaId)?.updatedAt ?? 0) - (latest.current.get(a.mediaId)?.updatedAt ?? 0))
-          const key = missing.map(({ catalogRef }) => catalogRef).join(',')
-          if (!missing.length || key === failedOn.current) return
-          while (hydrationSent.length && Date.now() - hydrationSent[0] >= minute) hydrationSent.shift()
-          if (hydrationSent.length >= hydrationPerMinute) {
-            await wait(hydrationSent[0] + minute - Date.now(), signal)
-            continue
-          }
-          const { mediaId, catalogRef } = missing[0]
-          tried.add(catalogRef)
-          const identity = parseCatalogKey(catalogRef)
-          if (!identity) {
-            hydrationSkipped.add(catalogRef)
-            continue
-          }
-          hydrationSent.push(Date.now())
-          try {
-            const payload = await fetchCatalog(`detail/${encodeURIComponent(catalogRef)}`, identity.provider, undefined, signal)
-            const item = 'items' in payload ? payload.items[0] : undefined
-            if (!item) {
-              hydrationSkipped.add(catalogRef)
-              continue
-            }
-            await library.storeSnapshot(mediaId, item)
-          } catch (cause) {
-            if (!isTransient(cause)) {
-              hydrationSkipped.add(catalogRef)
-              continue
-            }
-            if (!signal.aborted) failedOn.current = key
-            throw cause
-          }
-        }
-      } catch {
-        // Offline, throttled, or closed: retried when the missing set changes or the connection returns.
-      } finally {
-        if (running.current === signal) running.current = undefined
-      }
-    })()
+    void hydration.run((mediaId) => latest.current.get(mediaId)?.updatedAt ?? 0, signal).finally(() => {
+      if (running.current === signal) running.current = undefined
+    })
   }, [connected, entries])
 }
 
@@ -333,9 +272,7 @@ export function useArtworkLookup(entries: ReadonlyMap<string, LibraryEntry>) {
       for (let done = 0; done < missing.length; done += matchBatchLimit) {
         if (signal.aborted) return
         setProgress({ done, total: missing.length })
-        while (hydrationSent.length && Date.now() - hydrationSent[0] >= minute) hydrationSent.shift()
-        if (hydrationSent.length >= hydrationPerMinute) await wait(hydrationSent[0] + minute - Date.now(), signal)
-        hydrationSent.push(Date.now())
+        await lookupTurn(signal)
         await library.storeArtwork(await fetchMatches(missing.slice(done, done + matchBatchLimit), signal))
       }
     })().catch(() => { /* Offline, throttled or closed: the remaining titles are asked for next time. */ })
