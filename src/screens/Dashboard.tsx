@@ -7,8 +7,9 @@ import { browseModes, defaultPopularCategory, defaultReleasePeriod, discoverSect
 import type { BrowseQuery, DiscoverSection } from '../domain/catalog'
 import { useBrowseTitles } from '../data/useBrowseTitles'
 import { inOrder, readWatchlistOrder } from '../data/watchlist-order'
-import { isWatchlisted, primaryCategory } from '../domain/media'
+import { isWatchlisted, localDate, primaryCategory } from '../domain/media'
 import type { LibraryEntry } from '../domain/media'
+import { isReviewSeason, reviewYear } from '../domain/year'
 import { BrowseShelf } from '../ui/BrowseShelf'
 import { CategoryPicker } from '../ui/CategoryPicker'
 import { FeaturedTitle } from '../ui/FeaturedTitle'
@@ -27,6 +28,7 @@ export function Dashboard({ entries, onLog, onComplete }: {
   const [bookType, setBookType] = useState<BookType>()
   const [period, setPeriod] = useState(defaultReleasePeriod)
   const desktop = useDesktop()
+  const today = localDate()
   const popularQuery: BrowseQuery = { mode: 'popular', bookType: category === 'Books' ? bookType : undefined }
   const popular = useBrowseTitles(category, popularQuery)
   const recent = [...entries.values()].sort((a, b) => b.updatedAt - a.updatedAt)
@@ -52,6 +54,7 @@ export function Dashboard({ entries, onLog, onComplete }: {
           <p>{entries.size ? 'Pick up where you left off.' : 'Start your library with a title you’ve watched, played, or read.'}</p>
         </div>
         {desktop ? searchPrompt : null}
+        {entries.size && isReviewSeason(today) ? <Link className="button button-secondary" to="/library?view=year">{reviewYear(today)} in review <ArrowRightIcon size={iconSize.sm} aria-hidden="true" /></Link> : null}
       </header>
       <FeaturedTitle feed={popular} query={popularQuery} />
 
