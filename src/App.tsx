@@ -100,12 +100,14 @@ function Application() {
   const animate = useMotionEnabled()
   // The welcome screen only greets a visit that opened on the Dashboard; a shared link skips it for the whole visit.
   const [openedOn] = useState(location.pathname)
+  const [openedKey] = useState(location.key)
   const [welcomed, setWelcomed] = useState(false)
   const signInAvailable = useSignInAvailable()
   const welcoming = !welcomed && state.status === 'ready' && location.pathname === '/' && shouldWelcome(openedOn, entries.size, signInAvailable !== false)
   const welcomePending = welcoming && signInAvailable === undefined
   const welcome = welcoming && signInAvailable === true
   const main = useRef<HTMLElement>(null)
+  const leftOpening = useRef(false)
   const previous = useRef<{ key: string; origin?: DetailOrigin }>(undefined)
   const [retryDetail, setRetryDetail] = useState(0)
   const connected = useConnection()
@@ -145,11 +147,13 @@ function Application() {
   }, [])
 
   useLayoutEffect(() => {
+    if (location.key !== openedKey) leftOpening.current = true
     if (state.status === 'loading' || detailPending) return
     const last = previous.current
     if (last?.key === location.key) return
     previous.current = { key: location.key, origin }
-    if (!last && !detailId) return
+    // Opening the app leaves focus alone, but a link followed while the library loads still moves it.
+    if (!last && !detailId && !leftOpening.current) return
     if (last) setLogOpen(false)
 
     if (!detailId && last?.origin?.url === location.pathname + location.search + location.hash) {
@@ -167,7 +171,7 @@ function Application() {
       ? document.getElementById('catalog-search')
       : main.current?.querySelector<HTMLElement>('.page:not([hidden]) h1')
     focus?.focus({ preventScroll: true })
-  }, [detailId, location.key, location.pathname, location.search, location.hash, origin, path, state.status, detailPending])
+  }, [detailId, location.key, location.pathname, location.search, location.hash, origin, path, state.status, detailPending, openedKey])
 
   function changeTheme(value: Theme, from?: InkPoint) {
     spreadInk(from, () => setTheme(value))

@@ -47,6 +47,46 @@ test('marks a poster watched in one tap and undoes it from the toast', async ({ 
   await expect(shelf.getByRole('button', { name: 'Mark The Last Signal watched' })).toBeVisible()
 })
 
+test('opening Search while the library is still loading focuses its field', async ({ page }) => {
+  // Click as soon as the link renders, before the browser can deliver anything from storage.
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const link = document.querySelector<HTMLAnchorElement>('.top-bar a[href="/search"]')
+      if (!link) return
+      observer.disconnect()
+      document.documentElement.dataset.clickedWhileLoading = String(Boolean(document.querySelector('.loading-library')))
+      link.click()
+    })
+    observer.observe(document, { childList: true, subtree: true })
+  })
+  await page.goto('/')
+  await expect(page).toHaveURL('/search')
+  await expect(page.locator('html')).toHaveAttribute('data-clicked-while-loading', 'true')
+  await expect(page.getByRole('searchbox', { name: 'Search catalog' })).toBeFocused()
+})
+
+test('going Back while the library is still loading focuses the page returned to', async ({ page }) => {
+  // Hold the database open request until both navigations are done.
+  await page.addInitScript(() => {
+    const native = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess')!
+    const opened = new Promise<void>((resolve) => document.addEventListener('test:open-library', () => resolve(), { once: true }))
+    Object.defineProperty(IDBRequest.prototype, 'onsuccess', {
+      ...native,
+      set(this: IDBRequest, handler: ((event: Event) => void) | null) {
+        native.set!.call(this, handler && this instanceof IDBOpenDBRequest ? (event: Event) => void opened.then(() => handler.call(this, event)) : handler)
+      },
+    })
+  })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Search', exact: true }).click()
+  await expect(page).toHaveURL('/search')
+  await page.goBack()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByText('Opening your library…')).toBeVisible()
+  await page.evaluate(() => document.dispatchEvent(new Event('test:open-library')))
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeFocused()
+})
+
 test('search keeps the same focused card after saving and supports editing game hours', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Watch', exact: true })).toHaveCount(0)
