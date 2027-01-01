@@ -429,10 +429,30 @@ describe('titles like a saved one', () => {
     expect(queries[0]).toMatch(/^fields similar_games\.name,similar_games\.summary,.*similar_games\.cover\.image_id,.*; where id = 7; limit 1;$/)
   })
 
-  it('refuses books, unreadable IDs and anything over the rate limit, without contacting providers', async () => {
+  it('finds books of the same type that share subjects, leaving out other editions of the same book', async () => {
+    const queries: string[] = []
+    const worker = createCatalogWorker(vi.fn<typeof fetch>(async (input) => {
+      const query = new URL(String(input)).searchParams.get('q') ?? ''
+      queries.push(query)
+      return Response.json({ docs: query.startsWith('key:') ? [{ key: '/works/OL1W', title: 'A Quest', subject: ['Fiction', 'New York Times bestseller', 'Dragons', 'nyt:x=2020', 'Quests (Expeditions)'] }] : [
+        { key: '/works/OL1W', title: 'A Quest', subject: ['Fiction'] }, { key: '/works/OL2W', title: 'A quest', subject: ['Fiction'] },
+        { key: '/works/OL3W', title: 'Another Quest', subject: ['Fiction'], cover_i: 5 }, { key: '/works/OL4W', title: 'Dragon Manga', subject: ['Manga'] }] })
+    }))
+    const body = await (await worker.fetch(ask('openlibrary:work:OL1W'), env)).json()
+    expect(body.items.map(({ id }: { id: string }) => id)).toEqual(['openlibrary:work:OL3W'])
+    expect(queries).toEqual(['key:("/works/OL1W")', 'subject:(fiction) AND cover_i:[1 TO *] AND subject:("Dragons" OR "Quests (Expeditions)")'])
+  })
+
+  it('suggests nothing for a book without telling subjects', async () => {
+    const upstream = vi.fn<typeof fetch>(async () => Response.json({ docs: [{ key: '/works/OL1W', title: 'Plain', subject: ['Fiction'] }] }))
+    expect(await (await createCatalogWorker(upstream).fetch(ask('openlibrary:work:OL1W'), env)).json()).toMatchObject({ items: [] })
+    expect(upstream).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses unreadable IDs and anything over the rate limit, without contacting providers', async () => {
     const upstream = vi.fn<typeof fetch>()
     const worker = createCatalogWorker(upstream)
-    for (const id of ['openlibrary:work:OL1W', 'nonsense']) expect((await worker.fetch(ask(id), env)).status).toBe(404)
+    expect((await worker.fetch(ask('nonsense'), env)).status).toBe(404)
     expect((await worker.fetch(ask('tmdb:movie:1'), { ...env, CATALOG_RATE_LIMITER: { limit: async () => ({ success: false }) } })).status).toBe(429)
     expect(upstream).not.toHaveBeenCalled()
   })

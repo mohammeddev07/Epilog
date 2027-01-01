@@ -1,6 +1,7 @@
 import type { BookType } from '../src/domain/books'
 import { releaseYearRange, searchResultLimit } from '../src/domain/catalog'
 import type { BrowseQuery, CatalogItems } from '../src/domain/catalog'
+import { comparableTitle } from '../src/domain/match'
 import { catalogKey } from '../src/domain/identity'
 import type { Media } from '../src/domain/media'
 import { titleLengthLimit } from '../src/domain/media'
@@ -12,6 +13,10 @@ const subjects: Record<BookType, string> = {
   'Light Novel': '"light novels"', Manga: 'manga', Manhwa: 'manhwa', Manhua: 'manhua',
 }
 const subjectClause = (type?: BookType) => `subject:(${type ? subjects[type] : Object.values(subjects).join(' OR ')})`
+
+const similarSubjectLimit = 8
+// Too broad, or about the listing rather than the book, to say what it's like.
+const vagueSubject = /^(?:(?:non-?)?fiction|general|classics|literature)$|new york times|accessible book|protected daisy|large type|staff picks|reading level|[:="\\]/i
 
 function classify(subjects: string[]): BookType {
   const tags = subjects.join(' ').toLowerCase()
@@ -78,6 +83,20 @@ export class BookAdapter {
     const data = record(await this.get('search.json?' + params))
     if (!Array.isArray(data?.docs)) throw new CatalogFailure(502)
     return records(data.docs).flatMap((row) => book(row) ?? [])
+  }
+  /** Open Library lists nothing similar itself, so this finds books of the same type that share the most subjects. */
+  async similar(id: string): Promise<CatalogItems> {
+    const params = new URLSearchParams({ q: `key:("/works/${id}")`, limit: '1', fields: 'key,title,subject' })
+    const row = records(record(await this.get('search.json?' + params))?.docs)[0]
+    const source = row && book(row)
+    if (source?.format !== 'BOOK') return { items: [] }
+    const topics = (Array.isArray(row.subject) ? row.subject : [])
+      .filter((subject): subject is string => typeof subject === 'string' && !vagueSubject.test(subject)).slice(0, similarSubjectLimit)
+    if (!topics.length) return { items: [] }
+    const { bookType } = source
+    const { items } = await this.search([bookType === 'Nonfiction' ? '' : subjectClause(bookType), 'cover_i:[1 TO *]',
+      `subject:(${topics.map((topic) => `"${topic}"`).join(' OR ')})`], 1, bookType)
+    return { items: items.filter((item) => item.id !== source.id && comparableTitle(item.title) !== comparableTitle(source.title)) }
   }
   async detail(id: string) {
     const row = record(await this.get(`works/${id}.json`))
