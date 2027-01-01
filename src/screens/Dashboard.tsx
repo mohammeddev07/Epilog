@@ -13,6 +13,7 @@ import { isReviewSeason, reviewYear } from '../domain/year'
 import { BrowseShelf } from '../ui/BrowseShelf'
 import { CategoryPicker } from '../ui/CategoryPicker'
 import { FeaturedTitle } from '../ui/FeaturedTitle'
+import { LikedShelf } from '../ui/LikedShelf'
 import { ProgressList } from '../ui/MediaCards'
 import type { OpenLog, QuickComplete } from '../ui/MediaCards'
 import { ReleaseDatePicker } from '../ui/ReleaseDatePicker'
@@ -73,15 +74,17 @@ export function Dashboard({ entries, onLog, onComplete }: {
 
       {desktop ? null : searchPrompt}
 
-      {browseModes.map((mode) => {
+      {browseModes.flatMap((mode) => {
         const query: BrowseQuery = mode === 'popular' ? popularQuery : { ...(mode === 'release' ? { mode, period } : { mode }), bookType: popularQuery.bookType }
-        return (
+        const shelf = (
           <BrowseShelf key={mode} category={category} query={query} feed={mode === 'popular' ? popular : undefined} entries={entries} onLog={onLog} onComplete={onComplete}>
             {mode === 'popular' ? <CategoryPicker value={category} options={discoverSections} onChange={setCategory} label={popularTitle + ' categories'} /> : null}
             {mode === 'popular' && category === 'Books' && <BookTypeFilter value={bookType} onChange={setBookType} />}
             {mode === 'release' ? <ReleaseDatePicker value={period} onChange={setPeriod} /> : null}
           </BrowseShelf>
         )
+        // Right after the lead shelf, so its late arrival moves nothing already on screen.
+        return mode === 'popular' ? [shelf, <LikedShelf key="liked" entries={entries} onLog={onLog} onComplete={onComplete} />] : [shelf]
       })}
 
       {recent.length ? (

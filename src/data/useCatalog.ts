@@ -128,6 +128,12 @@ export function useBrowsePage(section: DiscoverSection, query: BrowseQuery, page
   return useResource(path, provider, enabled, browseFreshness, retry, undefined, cacheVersion)
 }
 
+/** Titles the catalog lists as similar. Sends only the title's catalog ID. */
+export function useSimilarTitles(identity: CatalogIdentity | undefined) {
+  const key = identity ? catalogKey(identity) : ''
+  return useResource(`recommendations/${encodeURIComponent(key)}`, identity?.provider ?? 'tmdb', Boolean(identity), browseFreshness, 0)
+}
+
 const startupShelves: readonly (readonly [DiscoverSection, BrowseQuery])[] = [
   ...discoverSections.map((section) => [section, { mode: 'popular' }] as const),
   [defaultPopularCategory, { mode: 'rated' }],

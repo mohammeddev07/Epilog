@@ -70,6 +70,20 @@ export function createCatalogWorker(
   const igdb = new IgdbAdapter(fetcher)
   const shelves = new Map<string, { value: Shelf; until: number }>()
 
+  /** Public lists are the same for everyone, so they're kept for a while. Incomplete ones aren't. */
+  async function cachedShelf(key: string, load: () => Promise<Shelf>) {
+    const cached = shelves.get(key)
+    if (cached && cached.until > Date.now()) return cached.value
+    const value = await load()
+    if (!value.partial) {
+      shelves.delete(key)
+      const oldest = shelves.keys().next().value
+      if (oldest && shelves.size >= shelfCacheLimit) shelves.delete(oldest)
+      shelves.set(key, { value, until: Date.now() + cacheAge })
+    }
+    return value
+  }
+
   return {
     async fetch(request: Request, env: Env): Promise<Response> {
       const account = await accounts.fetch(request, env)
@@ -167,17 +181,9 @@ export function createCatalogWorker(
           const { query, page } = readBrowse(action === 'popular' ? action : key, params)
           if (type) query.bookType = type
           const cacheKey = browseCatalogPath(category, query, page)
-          const cached = shelves.get(cacheKey)
-          if (cached && cached.until > Date.now()) return Response.json(cached.value, { headers: responseHeaders })
-          const value: Shelf = category === 'Books' ? await books.browse(query, page, type) : category === 'Games'
-            ? await igdb.browse(credentials, query, page)
-            : await tmdb.browse(env.TMDB_READ_ACCESS_TOKEN, category, query, page)
-          if (!value.partial) {
-            shelves.delete(cacheKey)
-            const oldest = shelves.keys().next().value
-            if (oldest && shelves.size >= shelfCacheLimit) shelves.delete(oldest)
-            shelves.set(cacheKey, { value, until: Date.now() + cacheAge })
-          }
+          const value = await cachedShelf(cacheKey, () => category === 'Books' ? books.browse(query, page, type) : category === 'Games'
+            ? igdb.browse(credentials, query, page)
+            : tmdb.browse(env.TMDB_READ_ACCESS_TOKEN, category, query, page))
           return Response.json(value, { headers: responseHeaders })
         }
 
@@ -187,6 +193,11 @@ export function createCatalogWorker(
             ? await tmdb.detail(env.TMDB_READ_ACCESS_TOKEN, identity.entity, identity.id)
             : await igdb.detail(credentials, identity.id)
           return Response.json({ items: [media] }, { headers: responseHeaders })
+        }
+        if (action === 'recommendations' && path.length === 2 && identity && identity.provider !== 'openlibrary') {
+          const value = await cachedShelf(`recommendations/${catalogKey(identity)}`, () => identity.provider === 'tmdb'
+            ? tmdb.recommendations(env.TMDB_READ_ACCESS_TOKEN, identity.entity, identity.id) : igdb.similar(credentials, identity.id))
+          return Response.json(value, { headers: responseHeaders })
         }
         if (action === 'season' && identity?.entity === 'tv' && segment && /^\d{1,5}$/.test(segment)) {
           const episodes = await tmdb.season(env.TMDB_READ_ACCESS_TOKEN, identity.id, Number(segment))

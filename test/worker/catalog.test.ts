@@ -396,3 +396,44 @@ describe('details for a batch of saved titles', () => {
     expect([response.status, response.headers.get('Retry-After')]).toEqual([429, '19'])
   })
 })
+
+describe('titles like a saved one', () => {
+  const ask = (id: string) => new Request(`${origin}/api/catalog/recommendations/${encodeURIComponent(id)}`)
+
+  it('uses TMDB recommendations for films and series, and caches them', async () => {
+    const paths: string[] = []
+    const upstream = vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(String(input))
+      paths.push(url.pathname)
+      return Response.json({ page: 1, results: url.pathname.startsWith('/3/movie/') ? [{ id: 2, title: 'Like it' }, { id: 3, title: 'Adult', adult: true }] : [{ id: 4, name: 'Like the show' }] })
+    })
+    const worker = createCatalogWorker(upstream)
+    const first = await (await worker.fetch(ask('tmdb:movie:1'), env)).json()
+    expect(first).toMatchObject({ items: [{ id: 'tmdb:movie:2', title: 'Like it' }] })
+    expect(first.items).toHaveLength(1)
+    expect(await (await worker.fetch(ask('tmdb:movie:1'), env)).json()).toEqual(first)
+    expect(await (await worker.fetch(ask('tmdb:tv:1'), env)).json()).toMatchObject({ items: [{ id: 'tmdb:tv:4' }] })
+    expect(paths).toEqual(['/3/movie/1/recommendations', '/3/tv/1/recommendations'])
+  })
+
+  it('uses IGDB similar games in one request', async () => {
+    const queries: string[] = []
+    const worker = createCatalogWorker(vi.fn<typeof fetch>(async (input, init) => {
+      if (String(input).includes('/oauth2/')) return Response.json({ access_token: 'fixture-app-token', expires_in: 600 })
+      queries.push(String(init?.body))
+      return Response.json([{ id: 7, similar_games: [{ id: 8, name: 'A similar game', cover: { image_id: 'abc' }, first_release_date: 946684800 }, { id: 9 }] }])
+    }))
+    expect(await (await worker.fetch(ask('igdb:game:7'), env)).json()).toMatchObject({ items: [
+      { id: 'igdb:game:8', title: 'A similar game', year: 2000, poster: 'https://images.igdb.com/igdb/image/upload/t_cover_big/abc.jpg' }] })
+    expect(queries).toHaveLength(1)
+    expect(queries[0]).toMatch(/^fields similar_games\.name,similar_games\.summary,.*similar_games\.cover\.image_id,.*; where id = 7; limit 1;$/)
+  })
+
+  it('refuses books, unreadable IDs and anything over the rate limit, without contacting providers', async () => {
+    const upstream = vi.fn<typeof fetch>()
+    const worker = createCatalogWorker(upstream)
+    for (const id of ['openlibrary:work:OL1W', 'nonsense']) expect((await worker.fetch(ask(id), env)).status).toBe(404)
+    expect((await worker.fetch(ask('tmdb:movie:1'), { ...env, CATALOG_RATE_LIMITER: { limit: async () => ({ success: false }) } })).status).toBe(429)
+    expect(upstream).not.toHaveBeenCalled()
+  })
+})
