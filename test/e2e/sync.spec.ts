@@ -201,7 +201,10 @@ test('signing in merges the guest library, and a second device shows real titles
     await b.page.goto('/')
     await b.page.getByRole('button', { name: 'Continue with Google' }).click()
     await expect(b.page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
-    const list = await movieTitles(b.page)
+    // Stay in the page: a reload would cancel the title lookup under way, and the next page would repeat it.
+    await b.page.getByRole('navigation', { name: 'Primary' }).first().getByRole('link', { name: 'Library' }).click()
+    await b.page.getByRole('main').getByRole('link', { name: /^Movies/ }).click()
+    const list = b.page.getByRole('region', { name: 'Saved titles' })
     await expect(list).toContainText('Moon Lantern')
     await expect(list).toContainText('Sun Harbor')
     expect(server.calls.details.map((ids) => ids.toSorted())).toEqual([[moon.id, sun.id]]) // both titles in one request
