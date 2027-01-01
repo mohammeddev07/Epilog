@@ -8,7 +8,7 @@ const seedLimit = 3
 const recentLimit = 10
 
 const isWatched = ({ status, completions, watched }: LibraryEntry) =>
-  status === 'Completed' || status === 'In progress' || (status !== 'Dropped' && (completions.length > 0 || watched.length > 0))
+  status ? status === 'Completed' || status === 'In progress' : completions.length > 0 || watched.length > 0
 
 /** A fixed pseudo-random position for a title, so the order holds while the library changes but differs with each `random`. */
 function shuffleRank(media: Media, random: number) {

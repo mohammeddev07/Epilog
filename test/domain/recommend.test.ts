@@ -53,8 +53,12 @@ describe('suggestionSeeds', () => {
   it('never falls back to titles you only planned, dropped or rated low', () => {
     expect(suggestionSeeds([
       entry(film(1), { status: 'Planned' }), entry(film(2), { status: 'Dropped' }), entry(film(3), { status: 'Completed', rating: 2 }), entry(film(4), { watchlisted: true }),
+      // Planned again or dropped after being watched: the history stays, but it isn't a recent watch.
+      entry(film(6), { status: 'Planned', completions: [{ id: 'a', date: '2020-01-01' }] }), entry(film(7), { status: 'Planned', watched: [{ season: 1, number: 1, title: 'One' }] }),
+      entry(film(8), { status: 'Dropped', completions: [{ id: 'b', date: '2020-01-01' }] }),
     ], 'Movies', 0)).toEqual([])
     expect(ids(suggestionSeeds([entry(film(5), { status: 'In progress' })], 'Movies', 0))).toEqual(['tmdb:movie:5'])
+    expect(ids(suggestionSeeds([entry(film(9), { completions: [{ id: 'c', date: '2020-01-01' }] })], 'Movies', 0))).toEqual(['tmdb:movie:9']) // no status, but watched
   })
 })
 
