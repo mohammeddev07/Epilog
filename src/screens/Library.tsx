@@ -378,8 +378,9 @@ function usePaged<T>(items: readonly T[], view: string) {
   useEffect(() => {
     const element = end.current
     if (!element) return
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) setState({ view, count: count + pageSize })
+    const observer = new IntersectionObserver((entries) => {
+      // A busy browser can report leaving and entering view in one call.
+      if (entries.some((entry) => entry.isIntersecting)) setState({ view, count: count + pageSize })
     }, { rootMargin: '600px' })
     observer.observe(element)
     return () => observer.disconnect()

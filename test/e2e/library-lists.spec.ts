@@ -158,6 +158,32 @@ test('a long list loads as you reach its end', async ({ page }) => {
   await expect(titles(page)).toHaveCount(130)
 })
 
+test('a long list keeps loading when a busy browser reports several scroll changes at once', async ({ page }) => {
+  await page.addInitScript(() => {
+    const Native = window.IntersectionObserver
+    window.IntersectionObserver = class extends Native {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        let pending: IntersectionObserverEntry[] = []
+        super((entries, observer) => {
+          if (!pending.length) setTimeout(() => {
+            const batch = pending
+            pending = []
+            callback(batch, observer)
+          }, 300)
+          pending.push(...entries)
+        }, options)
+      }
+    }
+  })
+  await openMovies(page, Array.from({ length: 130 }, (_, index) => film(`Film ${index + 1}`, 'Completed', 1000 - index)))
+  await tile(page, /Watched/).click()
+  for (const count of [48, 96]) {
+    await expect(titles(page)).toHaveCount(count)
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  }
+  await expect(titles(page)).toHaveCount(130)
+})
+
 test('the appearance button switches theme and keeps it', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/library')

@@ -40,8 +40,9 @@ export function BrowseShelf({ category, query, feed: shared, entries, onLog, onC
   useEffect(() => {
     const target = section.current
     if (active || !target) return
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) setActive(true)
+    const observer = new IntersectionObserver((entries) => {
+      // A busy browser can report leaving and entering view in one call.
+      if (entries.some((entry) => entry.isIntersecting)) setActive(true)
     }, { rootMargin: '240px 0px' })
     observer.observe(target)
     return () => observer.disconnect()

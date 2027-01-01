@@ -88,6 +88,23 @@ test('Escape and the backdrop close it and restore focus to the trigger', async 
   await expect(trigger(page)).toBeFocused()
 })
 
+test('reopening before the browser reports the close keeps it open', async ({ page }) => {
+  await page.goto('/')
+  await trigger(page).click()
+  await expect(field(page)).toBeFocused()
+  await trigger(page).evaluate(async (button: HTMLButtonElement) => {
+    const dialog = document.querySelector<HTMLDialogElement>('dialog.quick-jump')!
+    const closed = new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }))
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Close Quick Jump"]')!.click()
+    // React commits in microtasks; the dialog's close event is a later task.
+    for (let i = 0; i < 20 && dialog.open; i += 1) await Promise.resolve()
+    button.click()
+    await closed
+    await new Promise(requestAnimationFrame)
+  })
+  await expect(field(page)).toBeFocused()
+})
+
 test('says when nothing matches and links to Search', async ({ page }) => {
   await page.goto('/')
   await trigger(page).click()
